@@ -29,11 +29,22 @@ The Steam archive includes preview-mode SteamPipe manifests in `steampipe/`. The
 
 In VS Code, choose **Dev Containers: Reopen in Container** and select the Linux/web or SteamOS configuration. Both include the headless editor, export templates, and the Godot Tools extension. The SteamOS configuration uses Valve’s x86-64 Steam Linux Runtime SDK. Windows and macOS builds run on their native GitHub-hosted runners. Steam Deck controller behavior, text readability, and frame rate still need testing on hardware.
 
-Codex can discover the survival and simulation skills in `.agents/skills/` when you open this project. These commands add the EL4CTEO Godot tools to a new Codex installation.
+## Coding agents
+
+`AGENTS.md` describes the project for coding agents. `CLAUDE.md` imports it for Claude Code. The survival and simulation skills are in `.agents/skills/`, where Codex finds them. `.claude/skills/` links to the same folders for Claude Code. On Windows, clone with `git clone -c core.symlinks=true` and turn on Developer Mode, or those links check out as plain text files. Both agents can use the Aseprite MCP server, which is configured in `.codex/config.toml` for Codex and `.mcp.json` for Claude Code. Claude Code asks before it starts a project MCP server.
+
+These commands add the EL4CTEO Godot tools to a new Codex installation.
 
 ```sh
 codex plugin marketplace add EL4CTEO/godot-skills
 codex plugin add godot-agent-skills@godot-agent-skills
+```
+
+`.claude/settings.json` already enables these tools for Claude Code. Each clone still has to download them once. Run the two commands below in this order: the install fails with "not found in marketplace" until the marketplace has been added.
+
+```sh
+claude plugin marketplace add EL4CTEO/godot-skills
+claude plugin install godot-agent-skills@godot-agent-skills --scope project
 ```
 
 ## License

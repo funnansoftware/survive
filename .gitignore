@@ -5,3 +5,4 @@
 __pycache__/
 *.pyc
 export_credentials.cfg
+.claude/settings.local.json

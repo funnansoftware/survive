@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "aseprite-ai-artist": {
+      "command": "npx",
+      "args": ["-y", "@pebbly/aseprite-ai-artist@0.8.5", "serve"]
+    }
+  }
+}
