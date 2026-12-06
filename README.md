@@ -4,7 +4,7 @@ Survive is a planned top-down, pixel-art survival crafting game from Funnan Soft
 
 ## Build and test
 
-The build uses Godot 4.7.2 (standard edition), its matching export templates, and Python 3. Until a game project exists at the repository root, CI uses a small scene in `tests/ci_fixture` that reports when it starts. Its archives have `workflow-check` in their names. Adding a root `project.godot` switches the same commands to the game.
+The build uses Godot 4.7.2 (standard edition), its matching export templates, and Python 3. Until a game project exists at the repository root, CI uses a small scene in `tests/ci_fixture` that reports when it starts. Its archives have `workflow-check` in their names. Adding a root `project.godot` switches the same commands to the game. The fixture shows the Compatibility renderer for web and the ETC2/ASTC texture import setting required for universal macOS exports.
 
 ```sh
 python3 tools/ci.py test
