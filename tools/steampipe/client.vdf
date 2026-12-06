@@ -1,0 +1,23 @@
+"AppBuild"
+{
+    "AppID" "<CLIENT_APP_ID>"
+    "Desc" "Survive desktop clients"
+    "Preview" "1"
+    "ContentRoot" "../depots"
+    "BuildOutput" "../steam-build-cache/client"
+    "Depots"
+    {
+        "<WINDOWS_DEPOT_ID>"
+        {
+            "FileMapping" { "LocalPath" "windows/*" "DepotPath" "." "Recursive" "1" }
+        }
+        "<MACOS_DEPOT_ID>"
+        {
+            "FileMapping" { "LocalPath" "macos/*" "DepotPath" "." "Recursive" "1" }
+        }
+        "<LINUX_DEPOT_ID>"
+        {
+            "FileMapping" { "LocalPath" "linux/*" "DepotPath" "." "Recursive" "1" }
+        }
+    }
+}

@@ -1,0 +1,41 @@
+# Survive
+
+Survive is a planned top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, and the web, with a self-hosted multiplayer server.
+
+## Build and test
+
+The build uses Godot 4.7.2 (standard edition), its matching export templates, and Python 3. Until a game project exists at the repository root, CI uses a small scene in `tests/ci_fixture` that reports when it starts. Its archives have `workflow-check` in their names. Adding a root `project.godot` switches the same commands to the game.
+
+```sh
+python3 tools/ci.py test
+python3 tools/ci.py package web
+```
+
+With Godot on your PATH, these commands run with the editor window closed. You can also set `GODOT_EXE` to the editor executable. The test command imports the project, starts its main scene, and runs `tests/run.gd` when present. Packages appear in `dist/<target>/`.
+
+| Package target | Artifact |
+| --- | --- |
+| `macos` | Universal macOS application in a ZIP. Public distribution outside Steam may also require Developer ID signing and notarization. |
+| `windows` | Windows x86-64 executable and project data. |
+| `linux` | Linux x86-64 executable with embedded project data. |
+| `steam` | Separate folders for Windows, macOS, Linux/Steam Deck, and a Linux dedicated server, ready to map to SteamPipe depots. |
+| `web` | WebAssembly game and assets with `index.html` at the ZIP root. Upload the ZIP to itch.io or serve its extracted contents over HTTPS. |
+
+The workflows in `.github/workflows/` run on pushes to `main`, pull requests to `main`, and manual dispatch. Download the ZIPs from a completed Actions run. Store uploads and release signing are separate publishing steps.
+
+The Steam archive includes preview-mode SteamPipe manifests in `steampipe/`. The client manifest maps three desktop depots, with Steam Deck using Linux. The second manifest targets a dedicated-server Tool app. Replace the placeholder app and depot IDs with your Steamworks IDs before previewing the mappings.
+
+## Development containers
+
+In VS Code, choose **Dev Containers: Reopen in Container** and select the Linux/web or SteamOS configuration. Both include the headless editor, export templates, and the Godot Tools extension. The SteamOS configuration uses Valve’s x86-64 Steam Linux Runtime SDK. Windows and macOS builds run on their native GitHub-hosted runners. Steam Deck controller behavior, text readability, and frame rate still need testing on hardware.
+
+Codex can discover the survival and simulation skills in `.agents/skills/` when you open this project. These commands add the EL4CTEO Godot tools to a new Codex installation.
+
+```sh
+codex plugin marketplace add EL4CTEO/godot-skills
+codex plugin add godot-agent-skills@godot-agent-skills
+```
+
+## License
+
+Funnan Software’s original project files use the [PolyForm Noncommercial License 1.0.0](LICENSE). The bundled GDAS development skills and Godot runtime have their own license terms. Attribution and the locations of those licenses are in [NOTICE](NOTICE).

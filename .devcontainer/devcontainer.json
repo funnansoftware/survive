@@ -1,0 +1,17 @@
+{
+    "name": "survive-linux-web",
+    "build": {
+        "dockerfile": "Dockerfile",
+        "context": ".."
+    },
+    "remoteUser": "container",
+    "customizations": {
+        "vscode": {
+            "extensions": ["geequlim.godot-tools"],
+            "settings": {
+                "godotTools.editorPath.godot4": "/usr/local/bin/godot",
+                "godotTools.lsp.headless": true
+            }
+        }
+    }
+}

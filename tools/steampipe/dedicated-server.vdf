@@ -1,0 +1,15 @@
+"AppBuild"
+{
+    "AppID" "<DEDICATED_SERVER_TOOL_APP_ID>"
+    "Desc" "Survive dedicated Linux server"
+    "Preview" "1"
+    "ContentRoot" "../depots"
+    "BuildOutput" "../steam-build-cache/server"
+    "Depots"
+    {
+        "<LINUX_SERVER_DEPOT_ID>"
+        {
+            "FileMapping" { "LocalPath" "linux-server/*" "DepotPath" "." "Recursive" "1" }
+        }
+    }
+}

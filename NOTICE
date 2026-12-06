@@ -1,0 +1,15 @@
+Required Notice: Copyright (c) 2026 Funnan Software.
+
+Funnan Software's original work in this project is available under the
+PolyForm Noncommercial License 1.0.0. See LICENSE.
+
+The two Game Dev Agentic Skills directories under .agents/skills come from
+https://github.com/thedivergentai/Game-Dev-Agentic-Skills at revision
+db004d74c40686ca2f7a35fe067b119a9cda593e. Their original source is included
+under the upstream GNU Lesser General Public License version 3. See
+third-party/GDAS-LICENSE.txt and third-party/GPL-3.0.txt.
+
+Godot Engine and the libraries included in its official export templates
+carry their own licenses. See third-party/Godot-COPYRIGHT.txt, which contains
+Godot 4.7.2's LICENSE.txt and COPYRIGHT.txt from
+https://github.com/godotengine/godot/tree/4.7.2-stable.

@@ -1,0 +1,85 @@
+name: package
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      runner:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        if: runner.os != 'Linux'
+        with:
+          python-version: '3.12'
+
+      - name: Install the pinned Godot editor and templates
+        if: runner.os != 'Linux'
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          bin_dir = Path(os.environ["RUNNER_TEMP"]) / "godot-bin"
+          subprocess.run([
+              sys.executable, ".github/actions/setup-godot/install.py", "--bin-dir", str(bin_dir)
+          ], check=True)
+          exe = bin_dir / ("godot_console.exe" if os.name == "nt" else "godot")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              print(f"GODOT_EXE={exe}", file=env)
+
+      - name: Test and package on the native runner
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          python tools/ci.py test
+          python tools/ci.py package "$TARGET"
+
+      - name: Test and package in the devcontainer
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          runtime=linux
+          if [[ "$TARGET" == steam ]]; then runtime=steam; fi
+          docker build --platform linux/amd64 --build-arg "RUNTIME=$runtime" \
+            -f .devcontainer/Dockerfile -t survive-ci .
+          docker run --rm --platform linux/amd64 -e TARGET \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/work" -w /work survive-ci \
+            bash -euc 'python3 tools/ci.py test && python3 tools/ci.py package "$TARGET"'
+
+      - name: Launch the packaged web client in Chrome
+        if: inputs.target == 'web'
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/web"
+          unzip -q dist/web/*.zip -d "$RUNNER_TEMP/web"
+          npm install --prefix "$RUNNER_TEMP/browser-test" --no-audit --no-fund playwright-core@1.65.2
+          python3 -m http.server 8971 --bind 127.0.0.1 --directory "$RUNNER_TEMP/web" > "$RUNNER_TEMP/website.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8971/ -o /dev/null
+          NODE_PATH="$RUNNER_TEMP/browser-test/node_modules" node .github/actions/test-web/smoke.cjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ hashFiles('project.godot') && 'survive' || 'survive-workflow-check' }}-${{ inputs.target }}
+          path: dist/${{ inputs.target }}/*.zip
+          if-no-files-found: error
+          compression-level: 0

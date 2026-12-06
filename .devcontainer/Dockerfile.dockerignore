@@ -1,0 +1,5 @@
+**
+!.github/
+!.github/actions/
+!.github/actions/setup-godot/
+!.github/actions/setup-godot/**
