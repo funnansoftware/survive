@@ -1,0 +1,112 @@
+extends Node2D
+## All coordinates are world pixels. The player's origin is between the boots.
+const Hero := preload("res://actors/hero.gd")
+const WATER := preload("res://art/field/water.png")
+const WALK_SPEED := 94.0
+const FOLLOW_RATE := 7.0
+const FOCUS := Vector2(0, -13)
+const FOOTFALL := Hero.STRIDE / 2.0
+
+@onready var player: CharacterBody2D = $Actors/Player
+@onready var camera: Camera2D = $Camera2D
+@onready var size: Vector2 = $Ground.texture.get_size()
+@onready var controls := $Interface/Controls
+@onready var rain := $Rain
+var hero := Hero.new()
+var reflection := Hero.new()
+var distance := 0.0
+var elapsed := 0.0
+var follow_position: Vector2
+var closing := false
+
+
+func _ready() -> void:
+	assert(size == WATER.get_size())
+	get_tree().auto_accept_quit = false
+	var mirror := ShaderMaterial.new()
+	mirror.shader = preload("res://world/reflection.gdshader")
+	mirror.set_shader_parameter("water", WATER)
+	$Scenery.populate($Actors, $Reflections, mirror)
+	$Reflections.add_child(reflection)
+	reflection.material = mirror
+	reflection.scale.y = -0.84
+	reflection.position = player.position
+	$Scenery.shadow(player, Vector2.ZERO, 12, 4)
+	player.add_child(hero)
+	controls.mute_changed.connect($Audio.set_muted)
+	rain.setup(WATER)
+	follow_position = player.position + FOCUS
+	camera.limit_right = int(size.x)
+	camera.limit_bottom = int(size.y)
+	get_window().size_changed.connect(_resize)
+	_resize()
+	# Screen tint sits over the world, behind the controls.
+	var tint := ColorRect.new()
+	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shade := ShaderMaterial.new()
+	shade.shader = preload("res://world/atmosphere.gdshader")
+	tint.material = shade
+	$Interface.add_child(tint)
+	$Interface.move_child(tint, 0)
+
+
+func _resize() -> void:
+	var window := get_window()
+	var portrait := window.size.y > window.size.x
+	var design := Vector2i(270, 480) if portrait else Vector2i(480, 270)
+	if window.content_scale_size != design:
+		window.content_scale_size = design
+	_follow(0.0)
+
+
+func _follow(delta: float) -> void:
+	var view := get_viewport_rect().size
+	# Even an ultrawide window must fit entirely inside the map.
+	var zoom_factor := maxf(1.0, maxf(view.x / size.x, view.y / size.y))
+	camera.zoom = Vector2.ONE * zoom_factor
+	var half := (view / (2.0 * zoom_factor)).ceil().min(size * 0.5)
+	var goal := (player.position + FOCUS).clamp(half, size - half)
+	follow_position = follow_position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
+	follow_position = follow_position.clamp(half, size - half)
+	camera.position = follow_position.round()
+
+
+func _physics_process(delta: float) -> void:
+	if closing:
+		return
+	var before := player.position
+	player.velocity = controls.movement() * WALK_SPEED
+	if not player.velocity.is_zero_approx():
+		player.move_and_slide()
+	player.position = player.position.clamp(Vector2(16, 36), size - Vector2(16, 9))
+	_update_pose(before, delta)
+	_follow(delta)
+	var view := get_viewport_rect().size / camera.zoom
+	rain.advance(delta, Rect2(camera.position - view * 0.5, view))
+
+
+func _update_pose(before: Vector2, delta: float) -> void:
+	var traveled := player.position - before
+	var stride := floori(distance / FOOTFALL)
+	distance += traveled.length()
+	elapsed += delta
+	var direction := traveled.normalized() if traveled.length() > 0.01 else Vector2.ZERO
+	hero.pose(direction, distance, elapsed)
+	reflection.position = player.position
+	reflection.pose(direction, distance, elapsed)
+	var feet := player.position
+	var wet: bool = rain.is_wet(feet)
+	var entering: bool = wet and not rain.is_wet(before)
+	if floori(distance / FOOTFALL) > stride or entering:
+		$Audio.step(wet)
+		rain.footstep(feet, direction, wet, stride % 2 == 0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not closing:
+		closing = true
+		$Audio.set_muted(true)
+		# Allow the audio mixer to release the looping Ogg before exiting.
+		await get_tree().create_timer(0.08).timeout
+		get_tree().quit()

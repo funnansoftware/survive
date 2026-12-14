@@ -1,10 +1,20 @@
 # Survive
 
-Survive is a planned top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, Android, and the web, with a self-hosted multiplayer server.
+Survive is a top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, Android, and the web, with a self-hosted multiplayer server.
+
+## Rainy field
+
+The first playable scene is an exploration prototype. Walk east from the crossroads to see the traveller reflected in the large puddle. Rain and boots make separate rings. The camera eases to a stop at the map edges.
+
+- Drag anywhere on the screen with a finger or mouse. Release to stop.
+- Use WASD, arrow keys, a controller’s left stick or D-pad.
+- Tap the speaker or press M to toggle ambience and footsteps.
+
+The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for footfalls, ripples and reflections. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
 
 ## Build and test
 
-The build uses Godot 4.7.2 (standard edition), its matching export templates, and Python 3. Until a game project exists at the repository root, CI uses a small scene in `tests/ci_fixture` that reports when it starts. Its archives have `workflow-check` in their names. Adding a root `project.godot` switches the same commands to the game. The fixture shows the Compatibility renderer for web and the ETC2/ASTC texture import setting required for universal macOS exports.
+Use Godot 4.7.2 (standard edition), matching export templates, and Python 3. Open `project.godot` in Godot and press F5, or run `godot --path .` from the repository root.
 
 ```sh
 python3 tools/ci.py test
@@ -28,7 +38,7 @@ The Steam archive includes preview-mode SteamPipe manifests in `steampipe/`. The
 
 ## Install an Android preview
 
-Open [Android builds](https://github.com/funnansoftware/survive/actions/workflows/android.yml) while signed into GitHub. Select a successful run and download **survive-workflow-check-android** (or **survive-android** once the game exists) under **Artifacts**. Extract the ZIP, open `survive.apk` and follow the Android installer prompts. The fixture displays “Survive / Build check passed”.
+Open [Android builds](https://github.com/funnansoftware/survive/actions/workflows/android.yml) while signed into GitHub. Select a successful run and download **survive-android** under **Artifacts**. Extract the ZIP, open `survive.apk` and follow the Android installer prompts.
 
 The preview uses `com.funnansoftware.survive.preview` and the runner's debug signing key. Fresh runners generate different keys. If Android reports a signature conflict, uninstall the previous preview first. **Uninstalling deletes its local saves.** These builds are for testing only.
 

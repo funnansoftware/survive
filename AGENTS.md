@@ -5,11 +5,11 @@ Survive is a top-down, pixel-art 2D survival crafting game made in Godot by Funn
 ## Engine and project layout
 
 - Use Godot 4.7.2, standard edition (GDScript, not .NET). CI, both dev containers and the export templates all use this version. Don't use APIs from other versions.
-- There is no game project yet. Until a `project.godot` exists at the repository root, `tools/ci.py` copies `tests/ci_fixture/` into a temporary folder and builds that instead. Adding a root `project.godot` switches every command to the game.
+- The root `project.godot` launches `world/field.tscn`. Use `tests/run.gd` for game integration tests. The original `tests/ci_fixture/` is a fallback only when the root project is missing.
 - The game project must keep the settings the fixture demonstrates:
   - the Compatibility renderer (`gl_compatibility`), which the web export needs
   - `textures/vram_compression/import_etc2_astc=true`, which universal macOS exports need
-- `export_presets.cfg` defines the Linux, Windows Desktop, macOS, Web and Linux Dedicated Server presets that `tools/ci.py` uses by name. Keep those names.
+- `export_presets.cfg` defines the Linux, Windows Desktop, macOS, Web, Android and Linux Dedicated Server presets that `tools/ci.py` uses by name. Keep those names.
 - `tools/` and `tests/ci_fixture/` contain a `.gdignore` so Godot skips them.
 
 ## Commands
