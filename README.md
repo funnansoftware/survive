@@ -1,10 +1,39 @@
 # Survive
 
-Survive is a planned top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, Android, and the web, with a self-hosted multiplayer server.
+Survive is a top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, Android, and the web, with a self-hosted multiplayer server.
+
+## Rainy field
+
+The first playable scene is an exploration prototype. Walk east from the crossroads to see the traveller reflected in the large puddle. Rain and boots make separate rings. Head southwest from the crossroads, then west across the damp wheel ruts. The clay holds alternating boot prints for up to 24 seconds. Boots track mud for four more steps or until rinsed in clear water. Walk north from the mud to brush through cattails and tall grass. Blades part around you in the middle of a clump. Grazing an edge shifts only the nearby stems. The camera eases to a stop at the map edges.
+
+- Drag anywhere on the screen with a finger or mouse. Release to stop.
+- Use WASD, arrow keys, a controller’s left stick or D-pad.
+- Tap the speaker or press M to toggle ambience and footsteps.
+
+The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for splashes, ripples and reflections. The matching `mud.png` and `meadow.png` control boot impressions and plant placement. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
+
+## Reusable field art
+
+Open [the editable example](examples/field_sample.tscn) in Godot and press F6. The [field art guide](examples/README.md) covers the traveller's eight animations, paintable scenery and terrain connections. The player and reflection share the same SpriteFrames resource. The original field keeps its full-resolution background and interaction masks.
+
+To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, one animated character sheet and reusable scenery and terrain tiles, run these commands from the project root.
+
+```sh
+godot --headless --path . --import
+godot --headless --path . --script tools/art/export_sprites.gd
+```
+
+The checked-in sheets are ready to use. To rebuild one, run its generator below and repeat the import before exporting. Regenerating overwrites edits to that sheet and its resource. The scenery generator reads the imported field and grove sprites. The terrain generator uses NumPy, Pillow and SciPy.
+
+```sh
+godot --headless --path . --script tools/art/traveller.gd
+godot --headless --path . --script tools/art/props.gd
+python3 tools/art/terrain.py
+```
 
 ## Build and test
 
-The build uses Godot 4.7.2 (standard edition), its matching export templates, and Python 3. Until a game project exists at the repository root, CI uses a small scene in `tests/ci_fixture` that reports when it starts. Its archives have `workflow-check` in their names. Adding a root `project.godot` switches the same commands to the game. The fixture shows the Compatibility renderer for web and the ETC2/ASTC texture import setting required for universal macOS exports.
+Use Godot 4.7.2 (standard edition), matching export templates, and Python 3. Open `project.godot` in Godot and press F5, or run `godot --path .` from the repository root.
 
 ```sh
 python3 tools/ci.py test
@@ -28,7 +57,7 @@ The Steam archive includes preview-mode SteamPipe manifests in `steampipe/`. The
 
 ## Install an Android preview
 
-Open [Android builds](https://github.com/funnansoftware/survive/actions/workflows/android.yml) while signed into GitHub. Select a successful run and download **survive-workflow-check-android** (or **survive-android** once the game exists) under **Artifacts**. Extract the ZIP, open `survive.apk` and follow the Android installer prompts. The fixture displays “Survive / Build check passed”.
+Open [Android builds](https://github.com/funnansoftware/survive/actions/workflows/android.yml) while signed into GitHub. Select a successful run and download **survive-android** under **Artifacts**. Extract the ZIP, open `survive.apk` and follow the Android installer prompts.
 
 The preview uses `com.funnansoftware.survive.preview` and the runner's debug signing key. Fresh runners generate different keys. If Android reports a signature conflict, uninstall the previous preview first. **Uninstalling deletes its local saves.** These builds are for testing only.
 

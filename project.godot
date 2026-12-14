@@ -1,0 +1,27 @@
+; Survive
+config_version=5
+
+[application]
+
+config/name="Survive"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://art/icon.svg"
+run/main_scene="res://world/field.tscn"
+
+[display]
+
+window/size/viewport_width=480
+window/size/viewport_height=270
+window/size/window_width_override=1440
+window/size/window_height_override=810
+window/stretch/mode="viewport"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
+2d/snap/snap_2d_transforms_to_pixel=true

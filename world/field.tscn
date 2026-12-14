@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/field.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/field/ground.png" id="2"]
+[ext_resource type="Script" path="res://world/rain.gd" id="3"]
+[ext_resource type="Script" path="res://world/controls.gd" id="4"]
+[ext_resource type="Script" path="res://audio/field_audio.gd" id="5"]
+[ext_resource type="Script" path="res://world/scenery.gd" id="6"]
+
+[ext_resource type="Script" path="res://world/tracks.gd" id="7"]
+
+[sub_resource type="CircleShape2D" id="footprint"]
+radius = 6.0
+
+[node name="Field" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Ground" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+centered = false
+
+[node name="Tracks" type="Node2D" parent="."]
+script = ExtResource("7")
+
+[node name="Reflections" type="Node2D" parent="."]
+
+[node name="Rain" type="Node2D" parent="."]
+script = ExtResource("3")
+
+[node name="Scenery" type="Node2D" parent="."]
+script = ExtResource("6")
+
+[node name="Actors" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Player" type="CharacterBody2D" parent="Actors"]
+motion_mode = 1
+position = Vector2(720,450)
+
+[node name="Feet" type="CollisionShape2D" parent="Actors/Player"]
+shape = SubResource("footprint")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(720,437)
+
+[node name="Audio" type="Node" parent="."]
+script = ExtResource("5")
+
+[node name="Interface" type="CanvasLayer" parent="."]
+
+[node name="Controls" type="Node2D" parent="Interface"]
+script = ExtResource("4")
