@@ -12,6 +12,8 @@ const FOOTFALL := Hero.STRIDE / 2.0
 @onready var size: Vector2 = $Ground.texture.get_size()
 @onready var controls := $Interface/Controls
 @onready var rain := $Rain
+@onready var gathering := $Gathering
+@onready var hud := $Interface/Pack
 @onready var tracks := $Tracks
 var hero := Hero.new()
 var reflection := Hero.new()
@@ -35,6 +37,8 @@ func _ready() -> void:
 	$Scenery.shadow(player, Vector2.ZERO, 12, 4)
 	player.add_child(hero)
 	controls.mute_changed.connect($Audio.set_muted)
+	gathering.setup($Actors, $Scenery, $Audio, size)
+	hud.setup(gathering, controls)
 	rain.setup(WATER)
 	follow_position = player.position + FOCUS
 	camera.limit_right = int(size.x)
@@ -77,11 +81,12 @@ func _physics_process(delta: float) -> void:
 	if closing:
 		return
 	var before := player.position
-	player.velocity = controls.movement() * WALK_SPEED
+	player.velocity = Vector2.ZERO if gathering.busy or hud.open else controls.movement() * WALK_SPEED
 	if not player.velocity.is_zero_approx():
 		player.move_and_slide()
 	player.position = player.position.clamp(Vector2(16, 36), size - Vector2(16, 9))
 	_update_pose(before, delta)
+	gathering.advance(delta, hero, reflection)
 	_follow(delta)
 	var view := get_viewport_rect().size / camera.zoom
 	rain.advance(delta, Rect2(camera.position - view * 0.5, view))
@@ -93,9 +98,10 @@ func _update_pose(before: Vector2, delta: float) -> void:
 	distance += traveled.length()
 	elapsed += delta
 	var direction := traveled.normalized() if traveled.length() > 0.01 else Vector2.ZERO
-	hero.pose(direction, distance, elapsed)
 	reflection.position = player.position
-	reflection.pose(direction, distance, elapsed)
+	if not gathering.busy:
+		hero.pose(direction, distance, elapsed)
+		reflection.pose(direction, distance, elapsed)
 	# Use the individual boot for shoreline contacts. Entering clear water also
 	# triggers a splash between footfalls, without leaving an extra print.
 	var left := stride % 2 == 0

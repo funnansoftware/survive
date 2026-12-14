@@ -11,8 +11,17 @@ const SPLASH := [
 	preload("res://audio/splash2.wav"),
 	preload("res://audio/splash3.wav"),
 ]
+const PICKUPS := [
+	preload("res://audio/stick.wav"),
+	preload("res://audio/stone.wav"),
+	preload("res://audio/mushroom.wav"),
+	preload("res://audio/berries.wav"),
+	preload("res://audio/cattail.wav"),
+]
+const REPAIR := preload("res://audio/repair.wav")
 
 var _rain: AudioStreamPlayer
+var _action: AudioStreamPlayer
 var _steps: Array[AudioStreamPlayer] = []
 var _muted := false
 var _next_voice := 0
@@ -29,6 +38,9 @@ func _ready() -> void:
 	_rain.stream = RAIN
 	if not _muted:
 		_rain.play()
+	# A lingering splash can overlap a pickup without cutting it off.
+	_action = AudioStreamPlayer.new()
+	add_child(_action)
 	# Overlap consecutive steps so the previous splash can finish.
 	for i in 3:
 		var voice := AudioStreamPlayer.new()
@@ -48,6 +60,20 @@ func step(wet: bool, soft := false) -> void:
 	voice.play()
 
 
+func collect(item: int) -> void:
+	if _muted or not _action or item < 0 or item >= PICKUPS.size():
+		return
+	_action.stream = PICKUPS[item]
+	_action.play()
+
+
+func repair() -> void:
+	if _muted or not _action:
+		return
+	_action.stream = REPAIR
+	_action.play()
+
+
 func set_muted(value: bool) -> void:
 	if _muted == value:
 		return
@@ -56,6 +82,7 @@ func set_muted(value: bool) -> void:
 		return
 	if value:
 		_rain.stop()
+		_action.stop()
 		for voice in _steps:
 			voice.stop()
 	else:

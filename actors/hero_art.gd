@@ -7,6 +7,12 @@ const SIDE := 1
 const BACK := 2
 const IDLE_FRAMES := 4
 const WALK_FRAMES := 8
+# Head height, arm extension and trailing scarf follow different arcs.
+const DROP := [0, 1, 3, 6, 8, 9, 9, 8, 5, 2, 0]
+const REACH := [0, 1, 3, 5, 7, 8, 8, 5, 2, 0, 0]
+const TRAIL := [1, 1, 2, 2, 1, 0, 0, 0, 1, 2, 2]
+const GATHER_FRAMES := 11
+const COLUMNS := IDLE_FRAMES + WALK_FRAMES + GATHER_FRAMES
 
 const PALETTE := {
 	"x": Color("271e29"), "a": Color("472938"), "b": Color("76402f"),
@@ -79,6 +85,63 @@ const HOOD_BACK := [
 	"...xgyyyyypyyggox....",
 	"....xxgggygggoxx.....",
 	"......xxoooxxx.......",
+]
+
+# The brim rolls forward and the traveller looks down under it.
+const BOW_FRONT := [
+	".......xxxxxxx.......",
+	"....xxxqqpppppxxx....",
+	"...xqqhhqqqpppppyx...",
+	"..xqhqqqppppppppyyx..",
+	"..xqqppppppppqppyhyx.",
+	".xqqppqqqqqqppppyyyx.",
+	".xqppqhhqqqqqqpppygx.",
+	"xqppppppppppppppyggx.",
+	"xppppqqqqqqqqpppyggx.",
+	"xpyppppppppppyggggox.",
+	"xpyyaaabbbbaaayygox..",
+	"xyyabbccccbbbaaygox..",
+	".xgabbbaabbabbagox...",
+	".xgasssrrsasrsagox...",
+	".xoxattttttttaoox....",
+	"..xoxsxtttxtsxox.....",
+	"...xoxrsstrxoxx......",
+	"....xxxxxxxxx........",
+]
+
+const BOW_SIDE := [
+	"......xxxxxx.........",
+	"....xxppppqqxx.......",
+	"...xppqqhqqpppxx.....",
+	"..xyppqqppppppppx....",
+	".xypppppppppppppyx...",
+	".xyppppppppqpppppyx..",
+	".xppppppppqhqqppppyxx",
+	"xypgpppppppppqqqqpppx",
+	"xgyygpppppppaabbppppx",
+	"xgyyypppppgaabbbaaypx",
+	"xgyyyypppgabbcbbaaaxx",
+	".xgyyyyppgaabbabaxx..",
+	"xgyyyyypgabasrsax....",
+	"xgyypyygoaxattssx....",
+	".xgygggooaxatxtx.....",
+	"..xxgoooaxrstxtx.....",
+	"....xxxxxxtttxx......",
+	"...........xx........",
+]
+
+const OPEN_GLOVE := [
+	"xbbaxx",
+	"xddbcx",
+	"xcxcax",
+	".x.xx.",
+]
+
+const CLOSED_GLOVE := [
+	".xbbxx",
+	"xddbcx",
+	"xcbax.",
+	".xxx..",
 ]
 
 const COAT := [
@@ -248,9 +311,59 @@ func _frame(view: int, frame: int) -> void:
 			_stamp(HOOD_BACK, -10 + sway, head)
 
 
+func _gather(view: int, phase: int) -> void:
+	var column := IDLE_FRAMES + WALK_FRAMES + phase
+	_origin = Vector2i(column * SIZE.x + (SIZE.x >> 1), (view + 1) * SIZE.y)
+	var drop: int = DROP[phase]
+	var reach: int = REACH[phase]
+	var tail: Array = TAILS[TRAIL[phase]]
+	var glove := OPEN_GLOVE if phase < 6 else CLOSED_GLOVE
+	var head := -33 + mini(drop, 8)
+	var shoulder := -17 + roundi(drop * 0.67)
+	var hip := -18 + roundi(drop * 0.33)
+	var bow := drop >= 5
+
+	# Keep both boots planted. The hips sink as the head moves forward,
+	# then the arm tucks in before the traveller straightens up.
+	if view == SIDE:
+		var lean := roundi(drop * 0.8)
+		_stamp(BOOT_SIDE, -4, -10)
+		_stamp(SLEEVE, 1 + lean, shoulder - 1, true, true)
+		_stamp(COAT, -6 + lean, hip, false, false, -lean)
+		_stamp(PACK, -11 + lean, hip, false, false, -lean)
+		_stamp(tail, -19 + lean, hip)
+		_stamp(SCARF, -7 + lean, head + 15 - int(bow))
+		_stamp(SLEEVE, -2 + lean, shoulder, false, false, reach)
+		if reach > 1:
+			_stamp(glove, -2 + lean + reach, shoulder + 7)
+		_stamp(BOW_SIDE if bow else HOOD_SIDE, -10 + lean, head)
+	else:
+		var lean := roundi(drop * 0.22)
+		_stamp(BOOT, -7, -10)
+		_stamp(BOOT, 1, -10)
+		_stamp(tail, -17 + lean if view == FRONT else -17 - lean, hip)
+		_stamp(COAT, -7, hip)
+		_stamp(SLEEVE, 5, hip + 1, false, true, lean)
+		if view == FRONT:
+			_stamp(SLEEVE, -10, shoulder, false, false, -lean)
+			if reach > 1:
+				_stamp(glove, -10 - lean, shoulder + 7)
+			_stamp(SCARF, -7 + lean, head + 16 - int(bow))
+			_stamp(BOW_FRONT if bow else HOOD_FRONT, -9 + lean, head)
+		else:
+			_stamp(SLEEVE, -10, hip + 1, true, false, -reach)
+			if reach > 1:
+				_stamp(glove, -10 - reach, hip + 8)
+			_stamp(SCARF, -7, hip)
+			_stamp(PACK, -6, hip)
+			_stamp(HOOD_BACK, -10 - lean, -33 + roundi(drop * 0.67))
+
+
 func bake() -> Image:
-	_atlas = Image.create(SIZE.x * (IDLE_FRAMES + WALK_FRAMES), SIZE.y * 3, false, Image.FORMAT_RGBA8)
+	_atlas = Image.create(SIZE.x * COLUMNS, SIZE.y * 3, false, Image.FORMAT_RGBA8)
 	for view in 3:
 		for frame in IDLE_FRAMES + WALK_FRAMES:
 			_frame(view, frame)
+		for phase in GATHER_FRAMES:
+			_gather(view, phase)
 	return _atlas

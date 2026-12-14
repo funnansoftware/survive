@@ -5,6 +5,7 @@ signal mute_changed(muted: bool)
 const RADIUS := 30.0
 const MOUSE := -2
 const FREE := -1
+@onready var hud := $"../Pack"
 var finger := FREE
 var origin := Vector2.ZERO
 var stick := Vector2.ZERO
@@ -56,6 +57,9 @@ func _toggle() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if hud.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
 		_toggle()
 	elif event is InputEventScreenTouch:

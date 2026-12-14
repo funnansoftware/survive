@@ -66,6 +66,16 @@ func _pack() -> void:
 		for extension in [".png", ".tres"]:
 			_write("Godot/" + asset + extension, FileAccess.get_file_as_bytes("res://" + asset + extension))
 
+	for file in ["items.png", "broken_rail.png"]:
+		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
+	var items := preload("res://art/forage/items.png").get_image()
+	var names := ["stick", "stone", "mushroom", "berries", "cattail", "backpack", "hammer"]
+	var rows := ["icon", "field", "gathered"]
+	for y in rows.size():
+		for x in (names.size() if y == 0 else 5):
+			var cell := items.get_region(Rect2i(x * 24, y * 24, 24, 24))
+			_write("Individual/forage/%s_%s.png" % [names[x], rows[y]], cell.save_png_to_buffer())
+
 	for tiles: TileSet in [preload("res://art/props/scenery.tres"), preload("res://art/tiles/terrain.tres")]:
 		var atlas: TileSetAtlasSource = tiles.get_source(0)
 		var image := atlas.texture.get_image()

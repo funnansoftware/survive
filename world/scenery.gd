@@ -53,6 +53,8 @@ const RAILS := [
 const Plant := preload("res://world/plant.gd")
 
 var _plants: Array[Plant] = []
+var cattails: Array[Plant] = []
+var west_fence: Sprite2D
 var _wind := ShaderMaterial.new()
 var _canopy := ShaderMaterial.new()
 var _lights: Array[Sprite2D] = []
@@ -87,7 +89,13 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial) 
 			_prop(BUSHES[rng.randi_range(0, 1)], base)
 			shadow(self, base, 18, 4)
 	for point: Vector2 in RAILS:
-		_prop(FENCES[rng.randi_range(0, 2)], point, Vector2(94, 5))
+		var rail := FENCES[rng.randi_range(0, 2)] as Texture2D
+		if point == RAILS[0]:
+			west_fence = _prop(preload("res://art/forage/broken_rail.png"), point)
+			for side in [-1, 1]:
+				_block(west_fence, Vector2(26, 5), Vector2(34 * side, 0))
+		else:
+			_prop(rail, point, Vector2(94, 5))
 		shadow(self, point, 55, 5)
 	for point: Vector2 in LANTERNS:
 		var lamp := _prop(LAMP, point, Vector2(8, 6))
@@ -147,6 +155,24 @@ func _plant(texture: Texture2D, point: Vector2) -> void:
 	plant.material = _wind
 	_actors.add_child(plant)
 	_plants.append(plant)
+	if texture in REEDS:
+		cattails.append(plant)
+
+
+func mend_fence() -> void:
+	west_fence.texture = FENCES[0]
+	_block(west_fence, Vector2(42, 5), Vector2.ZERO)
+
+
+func _block(sprite: Sprite2D, size: Vector2, center: Vector2) -> void:
+	var body := StaticBody2D.new()
+	var hit := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = size
+	hit.shape = shape
+	hit.position = center
+	body.add_child(hit)
+	sprite.add_child(body)
 
 
 func _prop(texture: Texture2D, point: Vector2, collision := Vector2.ZERO, flipped := false) -> Sprite2D:
@@ -157,13 +183,7 @@ func _prop(texture: Texture2D, point: Vector2, collision := Vector2.ZERO, flippe
 	sprite.offset.y = -texture.get_height() / 2.0
 	_actors.add_child(sprite)
 	if collision != Vector2.ZERO:
-		var body := StaticBody2D.new()
-		var hit := CollisionShape2D.new()
-		var shape := RectangleShape2D.new()
-		shape.size = collision
-		hit.shape = shape
-		body.add_child(hit)
-		sprite.add_child(body)
+		_block(sprite, collision, Vector2.ZERO)
 	if texture not in BUSHES:
 		var inverted := Sprite2D.new()
 		inverted.texture = texture
@@ -173,6 +193,8 @@ func _prop(texture: Texture2D, point: Vector2, collision := Vector2.ZERO, flippe
 		inverted.scale.y = -0.88
 		inverted.material = _mirror_material
 		_mirrors.add_child(inverted)
+		if texture == preload("res://art/forage/broken_rail.png"):
+			sprite.texture_changed.connect(func(): inverted.texture = sprite.texture)
 	return sprite
 
 
@@ -200,7 +222,8 @@ func shadow(parent: Node, point: Vector2, width: float, height: float) -> void:
 func _physics_process(delta: float) -> void:
 	var feet := _player.position
 	for plant in _plants:
-		plant.brush(feet, delta)
+		if plant.visible:
+			plant.brush(feet, delta)
 
 
 func _process(delta: float) -> void:

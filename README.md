@@ -12,9 +12,23 @@ The first playable scene is an exploration prototype. Walk east from the crossro
 
 The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for splashes, ripples and reflections. The matching `mud.png` and `meadow.png` control boot impressions and plant placement. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
 
+## Gathering and the field pack
+
+Pick up the stick by your boots, then follow the road west for more. Gather cattails along the banks. Take **three sticks and two cattails** to the gap in the fence by the west sign. Stand just above or below the gap and choose **Mend**. The repair uses those supplies and closes the gap. Tap the task in the upper left for a hint.
+
+The pack holds eight stacks of up to four items each. You can also collect stones, mushrooms and berries. Put down a stack to free a slot and pick it up again later. Restarting the game resets the pack, the field and the fence.
+
+| Action | Touch or mouse | Keyboard | Controller |
+| --- | --- | --- | --- |
+| Gather, pick up or mend | Tap the highlighted object or the action button | E or Space | A |
+| Open the pack | Tap the backpack | I or Tab | Y |
+| Select a slot | Tap the slot | WASD or arrows | D-pad |
+| Put down a stack | Tap Put down | Q | X |
+| Close the pack | Tap × or outside the pack, or use Android Back | Esc, I or Tab | B or Y |
+
 ## Reusable field art
 
-Open [the editable example](examples/field_sample.tscn) in Godot and press F6. The [field art guide](examples/README.md) covers the traveller's eight animations, paintable scenery and terrain connections. The player and reflection share the same SpriteFrames resource. The original field keeps its full-resolution background and interaction masks.
+Open [the editable example](examples/field_sample.tscn) in Godot and press F6. The [field art guide](examples/README.md) covers the traveller's twelve animations, gatherable items, paintable scenery and terrain connections. The player and reflection share the same SpriteFrames resource. The original field keeps its full-resolution background and interaction masks.
 
 To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, one animated character sheet and reusable scenery and terrain tiles, run these commands from the project root.
 
@@ -28,6 +42,7 @@ The checked-in sheets are ready to use. To rebuild one, run its generator below 
 ```sh
 godot --headless --path . --script tools/art/traveller.gd
 godot --headless --path . --script tools/art/props.gd
+python3 tools/art/forage.py
 python3 tools/art/terrain.py
 ```
 
