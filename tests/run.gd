@@ -79,6 +79,7 @@ func _run() -> void:
 	await _test_bank(field)
 	_test_stacks()
 	await _test_gathering(field)
+	_test_palettes(field)
 	field.queue_free()
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
@@ -168,7 +169,13 @@ func _check_brushing(field, clump, anchor: Vector2, bank: Vector2) -> void:
 func _check_art(field) -> void:
 	var hud = field.hud
 	check(hud.ICONS.get_size() == Vector2(112, 16), "Seven native 16px HUD icons.")
-	check(hud.FRAMES.get_size() == Vector2(32 * hud.Frame.size(), 32), "One tile per UI frame.")
+	check(hud.FRAMES.get_size() == Vector2(32 * hud.Frame.size(), 32 * hud.THEMES.size()),
+		"Five palettes with one tile per UI frame.")
+	check(hud.VINES.get_size() == Vector2(384, hud.VINE_ROW * hud.THEMES.size()),
+		"One row of native pixel vine borders per palette.")
+	check(hud.PACK_VINES.size == hud.PANEL + Vector2(28, 28) and
+		hud.PACK_VINES.size.x <= 270 and hud.PACK_VINES.size.y <= 270,
+		"Keep the full pack border visible in portrait and landscape.")
 	for frame in hud._frames:
 		check(frame.axis_stretch_horizontal == StyleBoxTexture.AXIS_STRETCH_MODE_TILE and
 			frame.axis_stretch_vertical == StyleBoxTexture.AXIS_STRETCH_MODE_TILE,
@@ -349,3 +356,36 @@ func _test_gathering(field) -> void:
 		check(moved == moved.round() and moved.y < pos.y, "Rise on the pixel grid.")
 	hud._process(hud.LIFETIME)
 	check(hud._pickups.is_empty(), "Clear expired pickup icons.")
+
+
+func _test_palettes(field) -> void:
+	var hud = field.hud
+	var pack: Pack = field.gathering.pack
+	var stones := pack.count(Pack.Item.STONE)
+	_tap(field, hud._bag_button().get_center())
+	_tap(field, hud._slot(5).get_center())
+	# Tap out of order so a button that just cycles cannot pass.
+	for index in [2, 0, 3, 1, 4]:
+		var swatch: Rect2 = hud._swatch(index)
+		check(hud._panel().encloses(swatch) and not swatch.intersects(hud._drop_button()),
+			"Keep swatches inside the pack and clear of Put down.")
+		_tap(field, swatch.get_center())
+		check(hud.theme_index == index, "Tap to select palette %d." % index)
+		for i in hud.Frame.size():
+			check(hud._frames[i].region_rect == Rect2(i * 32, index * 32, 32, 32),
+				"Each frame uses its own tile from the selected row.")
+	_pad(field, JOY_BUTTON_RIGHT_SHOULDER)
+	check(hud.theme_index == 0, "Right shoulder wraps to the first palette.")
+	_pad(field, JOY_BUTTON_LEFT_SHOULDER)
+	check(hud.theme_index == 4, "Left shoulder wraps to the last palette.")
+	var key := InputEventKey.new()
+	key.keycode = KEY_C
+	key.pressed = true
+	field.controls._input(key)
+	check(hud.theme_index == 0 and hud.open and hud.selected == 5,
+		"Cycle colors inside the pack without moving the selected slot.")
+	_pad(field, JOY_BUTTON_B)
+	field.controls._input(key)
+	check(hud.theme_index == 1 and not hud.open, "Preview the next palette in the field.")
+	check(pack.count(Pack.Item.STONE) == stones and hud.selected == 5,
+		"Palette changes leave supplies and selection intact.")

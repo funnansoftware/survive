@@ -2,6 +2,7 @@
 ## textures to the project. Run after importing the project in Godot.
 extends SceneTree
 
+const HUD := preload("res://world/pack_hud.gd")
 const DEST := "res://dist/Survive-Field-Kit.zip"
 const PREVIEW := """config_version=5
 
@@ -68,8 +69,9 @@ func _pack() -> void:
 
 	for file in ["items.png", "broken_rail.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
-	for file in ["supplies.png", "frames.png", "field.png", "field.fnt"]:
+	for file in ["supplies.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
 		_write("Godot/art/ui/" + file, FileAccess.get_file_as_bytes("res://art/ui/" + file))
+	_pack_themes()
 	var items := preload("res://art/forage/items.png").get_image()
 	var names := ["stick", "stone", "mushroom", "berries", "cattail", "backpack", "hammer"]
 	var icons := preload("res://art/ui/supplies.png").get_image()
@@ -96,3 +98,21 @@ func _pack() -> void:
 				name = "terrain/%s/%s_%02d_%02d" % [material, material, coord.x, coord.y]
 			var region := atlas.get_tile_texture_region(coord)
 			_write("Individual/" + name + ".png", image.get_region(region).save_png_to_buffer())
+
+
+func _pack_themes() -> void:
+	var borders := {
+		"pack": HUD.PACK_VINES, "task": HUD.GOAL_VINES, "action": HUD.ACTION_VINES,
+		"backpack": HUD.BAG_VINES, "notice_left": HUD.LEFT_VINES, "notice_right": HUD.RIGHT_VINES,
+	}
+	var vines := HUD.VINES.get_image()
+	var frames := HUD.FRAMES.get_image()
+	for row in HUD.THEMES.size():
+		var folder := "Individual/ui/%s/" % HUD.THEMES[row].to_lower()
+		for key in borders:
+			var area := Rect2i(borders[key])
+			area.position.y += row * HUD.VINE_ROW
+			_write(folder + key + "_vines.png", vines.get_region(area).save_png_to_buffer())
+		for key in HUD.Frame:
+			var tile := Rect2i(HUD.Frame[key] * 32, row * 32, 32, 32)
+			_write(folder + key.to_lower() + ".png", frames.get_region(tile).save_png_to_buffer())

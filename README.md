@@ -18,12 +18,15 @@ Pick up the stick by your boots, then follow the road west for more. Gather catt
 
 The pack holds eight stacks of up to four items each. You can also collect stones, mushrooms and berries. Put down a stack to free a slot and pick it up again later. The icon and quantity rise and fade at the pickup location. Restarting the game resets the pack, the field and the fence.
 
+Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The frames, lettering and thorny vines change together. The game remembers your palette on this device. Keyboard and controller shortcuts also work with the pack closed.
+
 | Action | Touch or mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
 | Gather, pick up or mend | Tap the highlighted object or the action button | E or Space | A |
 | Open the pack | Tap the backpack | I or Tab | Y |
 | Select a slot | Tap the slot | WASD or arrows | D-pad |
 | Put down a stack | Tap Put down | Q | X |
+| Change palette | Tap a color at the bottom of the pack | C | Left or right shoulder |
 | Close the pack | Tap × or outside the pack, or use Android Back | Esc, I or Tab | B or Y |
 
 ## Reusable field art
@@ -43,6 +46,7 @@ The checked-in sheets are ready to use. To rebuild one, run its generator below 
 godot --headless --path . --script tools/art/traveller.gd
 godot --headless --path . --script tools/art/props.gd
 godot --headless --path . --script tools/art/frames.gd
+godot --headless --path . --script tools/art/vines.gd
 python3 tools/art/forage.py
 python3 tools/art/terrain.py
 ```

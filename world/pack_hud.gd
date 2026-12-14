@@ -5,15 +5,37 @@ const Pack := preload("res://world/inventory.gd")
 const FONT := preload("res://art/ui/field.fnt")
 const ICONS := preload("res://art/ui/supplies.png")
 const FRAMES := preload("res://art/ui/frames.png")
+const VINES := preload("res://art/ui/vines.png")
+const VINE_ROW := 264
+const PACK_VINES := Rect2(0, 0, 244, 264)
+const GOAL_VINES := Rect2(244, 0, 126, 55)
+const ACTION_VINES := Rect2(244, 56, 105, 50)
+const BAG_VINES := Rect2(244, 108, 47, 47)
+const LEFT_VINES := Rect2(292, 108, 32, 42)
+const RIGHT_VINES := Rect2(324, 108, 32, 42)
+const PREFERENCES := "user://palette.cfg"
 const RISE := 38.0
 const LIFETIME := 1.08
 const PAPER := Color("fff3cc")
 const GOLD := Color("ffd47c")
-const FADED := Color("c3c7ac")
-const MINT := Color("adeda1")
 const INK := Color("14191f")
+const THEMES := ["Briar", "Dusk", "Ember", "Birch", "Field"]
+# Panels can be light or dark. Buttons, slot counts and floating loot always
+# sit on dark backgrounds or outlines, so they keep light lettering.
+const PALETTES := [
+	{body=PAPER, heading=Color("ffda88"), muted=Color("bbd9b7"), ready=Color("afef84"),
+		shadow=INK, line=Color("477351"), sample=Color("318553"), accent=Color("ffda88")},
+	{body=Color("f3edff"), heading=Color("e9c4ff"), muted=Color("c6c0ee"), ready=Color("92f5e1"),
+		shadow=INK, line=Color("6f608e"), sample=Color("7854ae"), accent=Color("f2d2ff")},
+	{body=Color("fff1d8"), heading=Color("ffbf74"), muted=Color("ecbeb1"), ready=Color("ffe993"),
+		shadow=INK, line=Color("8b5148"), sample=Color("af3641"), accent=Color("ffd585")},
+	{body=Color("271c18"), heading=Color("6a321d"), muted=Color("563d2b"), ready=Color("204c30"),
+		shadow=Color("fff7d877"), line=Color("b98a5b"), sample=Color("ecd09a"), accent=GOLD},
+	{body=PAPER, heading=GOLD, muted=Color("c3c7ac"), ready=Color("adeda1"),
+		shadow=INK, line=Color("6f6951"), sample=Color("846047"), accent=GOLD},
+]
 const BAG := 5
-const PANEL := Vector2(216, 208)
+const PANEL := Vector2(216, 236)
 const GOAL := Rect2(8, 8, 110, 39)
 
 enum Device { TOUCH, KEYS, PAD }
@@ -40,6 +62,8 @@ class Pickup:
 
 var open := false
 var selected := 0
+var theme_index := 0
+var _colors: Dictionary = PALETTES[0]
 var _field: Gathering
 var _controls: Node2D
 var _device := Device.KEYS
@@ -56,11 +80,14 @@ func setup(gathering: Gathering, controls) -> void:
 	for i in Frame.size():
 		var frame := StyleBoxTexture.new()
 		frame.texture = FRAMES
-		frame.region_rect = Rect2(32 * i, 0, 32, 32)
 		frame.set_texture_margin_all(6)
 		frame.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 		frame.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 		_frames.append(frame)
+	var prefs := ConfigFile.new()
+	if DisplayServer.get_name() != "headless" and prefs.load(PREFERENCES) == OK:
+		theme_index = maxi(0, THEMES.find(prefs.get_value("ui", "palette", "")))
+	_apply_theme(theme_index)
 	_field = gathering
 	_controls = controls
 	_device = Device.TOUCH if controls.touch_device else Device.KEYS
@@ -70,6 +97,25 @@ func setup(gathering: Gathering, controls) -> void:
 	gathering.pack.changed.connect(queue_redraw)
 	get_viewport().size_changed.connect(queue_redraw)
 	queue_redraw()
+
+
+func _apply_theme(index: int) -> void:
+	theme_index = index
+	_colors = PALETTES[index]
+	for i in _frames.size():
+		_frames[i].region_rect = Rect2(32 * i, 32 * index, 32, 32)
+	queue_redraw()
+
+
+func _choose_theme(index: int) -> void:
+	if theme_index == index:
+		return
+	_apply_theme(index)
+	if DisplayServer.get_name() != "headless":
+		var prefs := ConfigFile.new()
+		prefs.set_value("ui", "palette", THEMES[index])
+		if prefs.save(PREFERENCES) != OK:
+			push_warning("Could not save the UI palette.")
 
 
 func _notify(message: String, icon: int) -> void:
@@ -122,7 +168,11 @@ func _slot(index: int) -> Rect2:
 
 
 func _drop_button() -> Rect2:
-	return Rect2(_panel().position + Vector2(106, 169), Vector2(96, 27))
+	return Rect2(_panel().position + Vector2(106, 166), Vector2(96, 27))
+
+
+func _swatch(index: int) -> Rect2:
+	return Rect2(_panel().position + Vector2(64 + index * 28, 198), Vector2(28, 28))
 
 
 func toggle() -> void:
@@ -164,6 +214,10 @@ func _tap(point: Vector2) -> bool:
 		elif _drop_button().has_point(point):
 			_drop()
 		else:
+			for i in THEMES.size():
+				if _swatch(i).has_point(point):
+					_choose_theme(i)
+					return true
 			for i in Pack.CAPACITY:
 				if _slot(i).grow(2).has_point(point):
 					selected = i
@@ -215,6 +269,10 @@ func handle(event: InputEvent) -> bool:
 		queue_redraw()
 	if tapped:
 		return _tap(event.position)
+	if key == KEY_C or pad in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var step := -1 if pad == JOY_BUTTON_LEFT_SHOULDER else 1
+		_choose_theme(posmod(theme_index + step, THEMES.size()))
+		return true
 	if key in [KEY_I, KEY_TAB] or pad == JOY_BUTTON_Y:
 		toggle()
 		return true
@@ -239,10 +297,14 @@ func handle(event: InputEvent) -> bool:
 	return false
 
 
-func _text(point: Vector2, value: String, color := PAPER) -> void:
+func _text(point: Vector2, value: String, color := PAPER, shadow := INK) -> void:
 	var baseline := point.round() + Vector2(0, 8)
-	draw_string(FONT, baseline + Vector2.DOWN, value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK)
+	draw_string(FONT, baseline + Vector2.DOWN, value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, shadow)
 	draw_string(FONT, baseline, value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+
+
+func _panel_text(point: Vector2, value: String, color: Color) -> void:
+	_text(point, value, color, _colors.shadow)
 
 
 func _center(rect: Rect2, value: String, color := PAPER) -> void:
@@ -276,6 +338,11 @@ func _box(rect: Rect2, frame := Frame.PANEL) -> void:
 	draw_style_box(_frames[frame], rect)
 
 
+func _vines(rect: Rect2, region: Rect2) -> void:
+	var source := Rect2(region.position + Vector2(0, theme_index * VINE_ROW), region.size)
+	draw_texture_rect_region(VINES, Rect2(rect.get_center() - region.size / 2, region.size), source)
+
+
 func _hint(keys: String, pad: String) -> String:
 	return [ "", keys, pad ][_device]
 
@@ -292,34 +359,39 @@ func _draw() -> void:
 		_draw_goal()
 	var bag := _bag_button().grow(-2)
 	_box(bag)
+	_vines(bag, BAG_VINES)
 	_image(BAG, bag.get_center())
 	var shortcut := _hint("I", "Y")
 	if shortcut:
 		var keycap := Rect2(bag.end - Vector2(9, 9), Vector2(14, 14))
 		_box(keycap, Frame.POCKET)
-		_center(keycap, shortcut, GOLD)
+		_center(keycap, shortcut, _colors.accent)
 	if _field.target and not _field.busy:
 		_draw_action()
 	if _seconds > 0:
 		var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 36
-		var r := Rect2(floorf((get_viewport_rect().size.x - width) / 2), 54, width, 26)
+		var r := Rect2(floorf((get_viewport_rect().size.x - width) / 2), 62, width, 26)
 		_box(r)
+		_vines(Rect2(r.position, Vector2(16, 26)), LEFT_VINES)
+		_vines(Rect2(r.end - Vector2(16, 26), Vector2(16, 26)), RIGHT_VINES)
 		_image(_icon, r.position + Vector2(14, 13), true)
-		_text(r.position + Vector2(26, 8), _message, MINT)
+		_panel_text(r.position + Vector2(26, 8), _message, _colors.ready)
 
 
 func _draw_goal() -> void:
 	var ready := _field.pack.has_materials(Pack.REPAIR)
 	_box(GOAL)
+	_vines(GOAL, GOAL_VINES)
 	var p := GOAL.position
 	_image(Gathering.HAMMER, p + Vector2(14, 12), true)
-	_text(p + Vector2(25, 7), "Mend west fence", MINT if ready else GOLD)
+	_panel_text(p + Vector2(25, 7), "Mend west fence", _colors.ready if ready else _colors.heading)
 	var x := 17
 	for item in Pack.REPAIR:
 		var n := _field.pack.count(item)
 		var needed: int = Pack.REPAIR[item]
 		_image(item, p + Vector2(x, 26), true)
-		_text(p + Vector2(x + 12, 21), "%d/%d" % [mini(n, needed), needed], MINT if n >= needed else PAPER)
+		_panel_text(p + Vector2(x + 12, 21), "%d/%d" % [mini(n, needed), needed],
+			_colors.ready if n >= needed else _colors.body)
 		x += 49
 
 
@@ -333,8 +405,9 @@ func _draw_action() -> void:
 		label += " ×%d" % _field.target.amount
 	var key := _hint("E  ", "A  ")
 	_box(r, Frame.BUTTON)
+	_vines(r, ACTION_VINES)
 	_image(item, r.position + Vector2(14, 17), true)
-	_text(r.position + Vector2(25, 6), key + verb, GOLD)
+	_text(r.position + Vector2(25, 6), key + verb, _colors.accent)
 	_text(r.position + Vector2(25, 18), label)
 
 
@@ -343,10 +416,11 @@ func _draw_pack() -> void:
 	var panel := _panel()
 	var p := panel.position
 	_box(panel)
+	_vines(panel, PACK_VINES)
 	_image(BAG, p + Vector2(21, 18))
-	_text(p + Vector2(39, 13), "Field pack", GOLD)
+	_panel_text(p + Vector2(39, 13), "Field pack", _colors.heading)
 	var filled := Pack.CAPACITY - _field.pack.slots.count(null)
-	_text(p + Vector2(128, 13), "%d / %d" % [filled, Pack.CAPACITY], FADED)
+	_panel_text(p + Vector2(128, 13), "%d / %d" % [filled, Pack.CAPACITY], _colors.muted)
 	_box(Rect2(p + Vector2(184, 8), Vector2(22, 21)), Frame.CLOSE)
 	_center(Rect2(p + Vector2(184, 8), Vector2(22, 21)), "B" if _device == Device.PAD else "X")
 	for i in Pack.CAPACITY:
@@ -357,16 +431,44 @@ func _draw_pack() -> void:
 			_image(slot.item, r.get_center() - Vector2(1, 3))
 			_text(r.end - Vector2(11, 13), str(slot.count))
 		else:
-			draw_rect(Rect2(r.get_center() - Vector2.ONE, Vector2(2, 2)), Color("51635d"))
-	draw_rect(Rect2(p + Vector2(15, 136), Vector2(186, 1)), Color("6f6951"))
+			draw_rect(Rect2(r.get_center() - Vector2.ONE, Vector2(2, 2)), _colors.line)
+	draw_rect(Rect2(p + Vector2(15, 136), Vector2(186, 1)), _colors.line)
 	var stack := _field.pack.slots[selected]
 	if stack:
-		_text(p + Vector2(16, 143), Pack.NAMES[stack.item], GOLD)
-		_text(p + Vector2(165, 143), "%d / %d" % [stack.count, Pack.LIMIT], FADED)
-		_text(p + Vector2(16, 155), Pack.NOTES[stack.item], FADED)
+		_panel_text(p + Vector2(16, 141), Pack.NAMES[stack.item], _colors.heading)
+		_panel_text(p + Vector2(165, 141), "%d / %d" % [stack.count, Pack.LIMIT], _colors.muted)
+		_panel_text(p + Vector2(16, 153), Pack.NOTES[stack.item], _colors.muted)
 		_box(_drop_button(), Frame.BUTTON)
 		_center(_drop_button(), _hint("Q  ", "X  ") + "Put down")
 	else:
-		_text(p + Vector2(16, 145), "Empty slot", FADED)
-		_text(p + Vector2(16, 159), "Gather items out in the field.", FADED)
-	_text(p + Vector2(16, 178), _hint("Esc  Close", "B  Close"), FADED)
+		_panel_text(p + Vector2(16, 141), "Empty slot", _colors.muted)
+		_panel_text(p + Vector2(16, 153), "Gather items out in the field.", _colors.muted)
+	_panel_text(p + Vector2(16, 175), _hint("Esc  Close", "B  Close"), _colors.muted)
+	_draw_swatches(p)
+
+
+func _draw_swatches(p: Vector2) -> void:
+	draw_rect(Rect2(p + Vector2(15, 195), Vector2(186, 1)), _colors.line)
+	_panel_text(p + Vector2(16, 201), "Color", _colors.muted)
+	var shortcut := _hint("C", "RB")
+	if shortcut:
+		var keycap := Rect2(p + Vector2(44, 199), Vector2(18, 14))
+		_box(keycap, Frame.POCKET)
+		_center(keycap, shortcut, _colors.accent)
+	_panel_text(p + Vector2(16, 213), THEMES[theme_index], _colors.heading)
+	for i in THEMES.size():
+		var button := _swatch(i).grow(-2)
+		var chosen := theme_index == i
+		_box(button, Frame.SELECTED if chosen else Frame.POCKET)
+		var sample: Color = PALETTES[i].sample
+		var top := button.position + Vector2(5, 5)
+		draw_rect(Rect2(top, Vector2(14, 14)), sample)
+		for y in 14:
+			draw_rect(Rect2(top + Vector2(0, y), Vector2(14 - y, 1)), sample.lightened(0.23))
+		if chosen:
+			# The check mark keeps the selection visible without relying on hue.
+			for outline in [true, false]:
+				for x in 8:
+					var point := top + Vector2(3 + x, 9 - absi(x - 2))
+					var stroke := Rect2(point, Vector2(1, 2))
+					draw_rect(stroke.grow(1) if outline else stroke, INK if outline else PAPER)
