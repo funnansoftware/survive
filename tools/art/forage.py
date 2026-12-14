@@ -1,11 +1,11 @@
-"""Bake the field supplies atlas and broken rails with Python 3 and Pillow.
+"""Bake the field supplies, HUD icons and broken rails with Python 3 and Pillow.
 
 Each 24px column is one item. The top row is for menus. Rows 1 and 2 share
 a bottom-center anchor for the same plant or object, before and after picking.
 """
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 
 OUT = Path(__file__).resolve().parents[2] / 'art/forage'
 CELL = 24
@@ -22,10 +22,10 @@ def tile():
 
 def outline(image, color=INK):
     """Keep the silhouette one pixel wide without rounding pixel corners."""
-    result = tile()
+    result = Image.new('RGBA', image.size)
     mask = image.getchannel('A')
     for x, y in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
-        result.paste(color, (x, y, x+CELL, y+CELL), mask)
+        result.paste(color, (x, y, x+image.width, y+image.height), mask)
     result.alpha_composite(image)
     return result
 
@@ -270,6 +270,138 @@ def broken_rail():
     return tile
 
 
+def hud_icons():
+    """Draw the 16px HUD row on its own grid, in the same order as the pack."""
+    colors = BARK + LEAF + SLATE + RED
+    palette = dict(zip('012345abcdefABCDEFuvwxyz', map(ImageColor.getrgb, colors)))
+    # Leave one pixel on all sides for the outline. Each glyph is 14 x 14.
+    glyphs = [
+        (  # Stick
+            '..............',
+            '...........54.',
+            '......4...432.',
+            '.fee..31.431..',
+            '..dcd.31431...',
+            '...bcce331....',
+            '.....c332144..',
+            '.....43223110.',
+            '....4322100...',
+            '...43210......',
+            '..43210.......',
+            '.43210........',
+            '.5210.........',
+            '..40..........',
+        ),
+        (  # Stone
+            '..............',
+            '..............',
+            '.....FFFEEE...',
+            '....FFEEEDDE..',
+            '...FEEEEDDDDE.',
+            '..EEEEDDDDDDC.',
+            '.EEEDDDDDCCCB.',
+            '.DDDDDDCCCCCBA',
+            'DCCCCCCCCCBBBA',
+            '.CCCDCCCBBBBAA',
+            '..BBBBBBBBAAA.',
+            '...AAAAAAAAA..',
+            '..............',
+            '..............',
+        ),
+        (  # Mushroom
+            '..............',
+            '....yyyxxw....',
+            '...yxxxzzww...',
+            '..yxzzxzzwwv..',
+            '.yxzzzxwwwvvu.',
+            '.xxzzwwwzzwvu.',
+            'xwwwwwvvzzvvu.',
+            'vvyyyyyyvvvuuu',
+            '.uuuuuuuuuuu..',
+            '.....3211.....',
+            '.....5531.....',
+            '....555421....',
+            '....554421....',
+            '.....3321.....',
+        ),
+        (  # Berries
+            '..............',
+            'feee....3.....',
+            '.ddcd..21.ddee',
+            '..cccdb3.decdb',
+            '...bbbc3ecbbb.',
+            '..xxw.abuuxw..',
+            '.xzzwwuuxzzww.',
+            '.xwwwvuxxwwwv.',
+            '.wwvvuxwwuvvu.',
+            '..vvuuxzzwwu..',
+            '...uuxxwwwv...',
+            '.....wwwwvu...',
+            '......vvvu....',
+            '.......uu.....',
+        ),
+        (  # Cattails
+            '......4.......',
+            '......32......',
+            '..3..1421..3..',
+            '.32..1421..32.',
+            '1421.1421.1421',
+            '1421.1321.1421',
+            '1421..11..1421',
+            '1321..ec..1321',
+            '.11...dc...11.',
+            'e.dc..dc..dc.e',
+            '.ecdb.dc.cded.',
+            '...edbcdbec...',
+            '....544433....',
+            '.....dcdb.....',
+        ),
+        (  # Pack
+            '.....3333.....',
+            '....1....1....',
+            '...44444442...',
+            '..4322222221..',
+            '..3333333221..',
+            '..3222111221..',
+            '.132210012211.',
+            '31000555400013',
+            '41020400402014',
+            '10021444102101',
+            '21044311333112',
+            '21022222221112',
+            '.101111111101.',
+            '...00000000...',
+        ),
+        (  # Hammer
+            '..............',
+            '......FFFF....',
+            '....FFDDDEE...',
+            '...DBBBCDDDE..',
+            '......ABCBCDE.',
+            '.......32BCEE.',
+            '......431.AEDC',
+            '.....431..DCBB',
+            '....431....BB.',
+            '...431........',
+            '..431.........',
+            '.431..........',
+            '.21...........',
+            '..............',
+        ),
+    ]
+    atlas = Image.new('RGBA', (16 * len(glyphs), 16))
+    for column, rows in enumerate(glyphs):
+        icon = Image.new('RGBA', (16, 16))
+        assert len(rows) == 14
+        for y, row in enumerate(rows, 1):
+            assert len(row) == 14
+            for x, color in enumerate(row, 1):
+                if color != '.':
+                    icon.putpixel((x, y), palette[color])
+        atlas.alpha_composite(outline(icon), (16 * column, 0))
+    return atlas
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     atlas = Image.new('RGBA', (7*CELL, 3*CELL))
@@ -295,6 +427,9 @@ def main():
             atlas.alpha_composite(art, (column*CELL, row*CELL))
     atlas.save(OUT / 'items.png')
     broken_rail().save(OUT / 'broken_rail.png')
+    ui = OUT.parent / 'ui'
+    ui.mkdir(exist_ok=True)
+    hud_icons().save(ui / 'supplies.png')
 
 
 if __name__ == '__main__':

@@ -68,8 +68,14 @@ func _pack() -> void:
 
 	for file in ["items.png", "broken_rail.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
+	for file in ["supplies.png", "frames.png", "field.png", "field.fnt"]:
+		_write("Godot/art/ui/" + file, FileAccess.get_file_as_bytes("res://art/ui/" + file))
 	var items := preload("res://art/forage/items.png").get_image()
 	var names := ["stick", "stone", "mushroom", "berries", "cattail", "backpack", "hammer"]
+	var icons := preload("res://art/ui/supplies.png").get_image()
+	for x in names.size():
+		var icon := icons.get_region(Rect2i(x * 16, 0, 16, 16))
+		_write("Individual/ui/%s.png" % names[x], icon.save_png_to_buffer())
 	var rows := ["icon", "field", "gathered"]
 	for y in rows.size():
 		for x in (names.size() if y == 0 else 5):

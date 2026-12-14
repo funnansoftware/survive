@@ -166,6 +166,13 @@ func _check_brushing(field, clump, anchor: Vector2, bank: Vector2) -> void:
 
 
 func _check_art(field) -> void:
+	var hud = field.hud
+	check(hud.ICONS.get_size() == Vector2(112, 16), "Seven native 16px HUD icons.")
+	check(hud.FRAMES.get_size() == Vector2(32 * hud.Frame.size(), 32), "One tile per UI frame.")
+	for frame in hud._frames:
+		check(frame.axis_stretch_horizontal == StyleBoxTexture.AXIS_STRETCH_MODE_TILE and
+			frame.axis_stretch_vertical == StyleBoxTexture.AXIS_STRETCH_MODE_TILE,
+			"Panel detail should tile at the same resolution as the field.")
 	var sample := preload("res://examples/field_sample.tscn").instantiate()
 	var clips: SpriteFrames = sample.get_node("Objects/Traveller").sprite_frames
 	check(field.hero.sprite_frames == clips and field.reflection.sprite_frames == clips,
@@ -246,6 +253,7 @@ func _test_gathering(field) -> void:
 	await _frames(2)
 	action.interact()
 	check(not action.busy and not action.repaired, "Cannot repair with an empty pack.")
+	check(hud._seconds > 0 and hud._pickups.is_empty(), "Keep the missing materials hint.")
 	check(not field.player.test_move(field.player.global_transform, Vector2.UP * 32),
 		"The broken rail has an open gap.")
 
@@ -261,15 +269,19 @@ func _test_gathering(field) -> void:
 	await _frames(14)
 	check(pack.count(Pack.Item.STICK) == 0 and field.player.position == spawn,
 		"Wait for hand contact and stay still while reaching.")
+	check(hud._pickups.is_empty(), "No pickup icon before hand contact.")
 	check(field.hero.animation == &"gather_left" and field.reflection.frame == field.hero.frame
 		and field.reflection.animation == field.hero.animation, "Mirror the gathering pose.")
 	Input.action_release("east")
 	await _frames(24)
 	check(pack.count(Pack.Item.STICK) == 1 and action.target == null,
 		"One pickup despite repeated input. Remove the harvested target.")
+	check(hud._seconds <= 0 and hud._pickups.size() == 1 and hud._pickups[0].amount == 1
+		and hud._pickups[0].item == Pack.Item.STICK, "Show just the count and icon for the stick.")
 
 	_tap(field, hud._bag_button().get_center())
 	check(hud.open and not quit_on_go_back, "Touch opens the pack and captures Android back.")
+	check(hud._pickups.is_empty(), "Opening the pack clears floating pickups.")
 	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(not hud.open, "Back dismisses the pack.")
 	_pad(field, JOY_BUTTON_Y)
@@ -302,6 +314,7 @@ func _test_gathering(field) -> void:
 	await _frames(61)
 	check(action.repaired and pack.slots.count(null) == Pack.CAPACITY,
 		"Repair once using exactly the requested materials.")
+	check(hud._seconds > 0 and hud._pickups.is_empty(), "Repairs still show a confirmation.")
 	check(field.player.test_move(field.player.global_transform, Vector2.UP * 32),
 		"The restored rail closes the gap.")
 
@@ -312,9 +325,27 @@ func _test_gathering(field) -> void:
 	action.interact()
 	check(not action.busy and previous != null and action.target == previous,
 		"A full pack leaves the berry bush in the world.")
+	check(hud._seconds > 0 and hud._pickups.is_empty(), "A full pack never shows loot.")
 	action.drop(0)
 	action.drop(1)
 	var last = action._sites[-1]
 	var prior = action._sites[-2]
 	check(last.dropped and prior.dropped and last.sprite.position != prior.sprite.position,
 		"Dropped stacks have separate pickup points.")
+	for site in [prior, last]:
+		field.player.position = site.sprite.position
+		await _frames(2)
+		action.interact()
+		await _frames(34)
+	check(hud._pickups.size() == 2 and hud._seconds <= 0, "Quick pickups rise independently.")
+	if hud._pickups.size() == 2:
+		var older = hud._pickups[0]
+		var newer = hud._pickups[1]
+		check(newer.amount == Pack.LIMIT and newer.item == Pack.Item.STONE, "Show the entire recovered stack.")
+		check(older.opacity() < newer.opacity() and newer.opacity() > 0, "Fade older rewards first.")
+		var pos: Vector2 = newer.position(Transform2D.IDENTITY, 1440)
+		hud._process(0.25)
+		var moved: Vector2 = newer.position(Transform2D.IDENTITY, 1440)
+		check(moved == moved.round() and moved.y < pos.y, "Rise on the pixel grid.")
+	hud._process(hud.LIFETIME)
+	check(hud._pickups.is_empty(), "Clear expired pickup icons.")

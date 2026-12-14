@@ -3,6 +3,7 @@ extends Node2D
 ## of the physics world so passing through a plant never triggers a pickup.
 
 signal notice(message: String, icon: int)
+signal collected(item: int, amount: int, feet: Vector2)
 signal focus_changed
 
 const Pack := preload("res://world/inventory.gd")
@@ -204,7 +205,7 @@ func _apply() -> void:
 		else:
 			target.sprite.queue_free()
 		_audio.collect(item)
-		notice.emit("+%d  %s" % [target.amount, Pack.NAMES[item]], item)
+		collected.emit(item, target.amount, _player.position)
 	_sites.erase(target)
 	_burst = point - Vector2(0, 10)
 	_age = 0.0

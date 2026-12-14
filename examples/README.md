@@ -16,6 +16,12 @@ Play `gather_front`, `gather_right`, `gather_back` or `gather_left` once to crou
 
 The cells in `art/forage/items.png` are 24 × 24 pixels. From left to right the columns show a stick, a stone, mushrooms, berries and cattails. The top row holds the pack icons, with a backpack and hammer in the last two cells. The second row shows each item in the field and the third shows what remains after gathering. Align both field rows at the bottom center. Use `art/forage/broken_rail.png` for the damaged fence.
 
+## Interface
+
+Use `art/ui/supplies.png` for the small icons. The seven 16 × 16 cells follow the same order as the pack icons. Each has its own outline and shading at this size. Draw both sets at native size on whole pixels.
+
+The 32 × 32 tiles in `art/ui/frames.png` are the panel, button, pocket, selected pocket and close button. Use each as a nine-patch with 6-pixel margins and **Tile** on both axes. Keep `field.fnt` and `field.png` together and draw the font at size 11.
+
 ## Terrain
 
 The four TileMapLayers share `art/tiles/terrain.tres`. For a solid base, fill Grass with any of the first eight tiles in the top row. Select Dirt, Mud or Water and paint the corresponding terrain with **Terrains → Connect**. Keep one material on each layer so the edges show the ground beneath.

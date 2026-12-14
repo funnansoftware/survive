@@ -16,7 +16,7 @@ The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape
 
 Pick up the stick by your boots, then follow the road west for more. Gather cattails along the banks. Take **three sticks and two cattails** to the gap in the fence by the west sign. Stand just above or below the gap and choose **Mend**. The repair uses those supplies and closes the gap. Tap the task in the upper left for a hint.
 
-The pack holds eight stacks of up to four items each. You can also collect stones, mushrooms and berries. Put down a stack to free a slot and pick it up again later. Restarting the game resets the pack, the field and the fence.
+The pack holds eight stacks of up to four items each. You can also collect stones, mushrooms and berries. Put down a stack to free a slot and pick it up again later. The icon and quantity rise and fade at the pickup location. Restarting the game resets the pack, the field and the fence.
 
 | Action | Touch or mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
@@ -42,6 +42,7 @@ The checked-in sheets are ready to use. To rebuild one, run its generator below 
 ```sh
 godot --headless --path . --script tools/art/traveller.gd
 godot --headless --path . --script tools/art/props.gd
+godot --headless --path . --script tools/art/frames.gd
 python3 tools/art/forage.py
 python3 tools/art/terrain.py
 ```
