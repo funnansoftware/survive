@@ -54,7 +54,7 @@ const Plant := preload("res://world/plant.gd")
 
 var _plants: Array[Plant] = []
 var _wind := ShaderMaterial.new()
-var _trees: Array[Sprite2D] = []
+var _canopy := ShaderMaterial.new()
 var _lights: Array[Sprite2D] = []
 var _player: Node2D
 var _actors: Node2D
@@ -75,10 +75,11 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial) 
 	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 347
+	_canopy.shader = preload("res://world/canopy.gdshader")
 	for point: Vector2 in GROVE:
 		var style := rng.randi_range(0, 2)
 		var tree := _prop(TREES[style], point, Vector2(20, 10), rng.randf() < 0.3)
-		_trees.append(tree)
+		tree.material = _canopy
 		shadow(self, point + Vector2(7, -2), 47, 13)
 		shadow(self, point, 22, 6)
 		for side in [-1, 1]:
@@ -207,8 +208,4 @@ func _process(delta: float) -> void:
 	for halo in _lights:
 		var phase: float = _clock + halo.get_parent().position.x
 		halo.scale = Vector2.ONE * (0.98 + 0.045 * sin(phase*4) + 0.03 * sin(phase*9))
-	# Fade canopies when the player steps behind them.
-	for tree in _trees:
-		var offset := tree.position - _player.position
-		var blocked := offset.y > 0 and offset.y < tree.texture.get_height() and absf(offset.x) < 48
-		tree.modulate.a = move_toward(tree.modulate.a, 0.25 if blocked else 1.0, delta * 6.0)
+	_canopy.set_shader_parameter("player_feet", _player.global_position)
