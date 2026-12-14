@@ -2,6 +2,7 @@
 """Import, test, export and package Survive with the headless Godot CLI."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import platform
@@ -15,6 +16,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PRESETS = {
+    "android": ("Android", "survive.apk"),
     "linux": ("Linux", "survive.x86_64"),
     "windows": ("Windows Desktop", "survive.exe"),
     "macos": ("macOS", "Survive.app"),
@@ -58,11 +60,40 @@ def add_notices(directory):
         shutil.copy2(ROOT / name, dest)
 
 
+def export_android(godot, project, preset, exported, scratch):
+    # Keep CI settings separate from the developer's Godot preferences.
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    java = os.environ.get("JAVA_HOME")
+    if not sdk or not java:
+        raise RuntimeError("Set ANDROID_HOME and JAVA_HOME to package Android on Linux")
+    config = scratch / "config"
+    settings = config / "godot" / "editor_settings-4.7.tres"
+    settings.parent.mkdir(parents=True)
+    settings.write_text(
+        '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
+        f'export/android/java_sdk_path = {json.dumps(java)}\n'
+        f'export/android/android_sdk_path = {json.dumps(sdk)}\n',
+        encoding="utf-8",
+    )
+    env = dict(os.environ, XDG_CONFIG_HOME=str(config))
+    run_godot(godot, ["--path", project, "--export-debug", preset, exported], scratch, env)
+    signers = list((Path(sdk) / "build-tools").glob("*/apksigner"))
+    if not signers:
+        raise RuntimeError("Install Android SDK Build-Tools to verify APK signatures")
+    signer = max(signers, key=lambda path: tuple(map(int, path.parent.name.split("-")[0].split("."))))
+    subprocess.run([signer, "verify", "--verbose", exported], check=True)
+    # Only incremental adb installs use the separate v4 signature.
+    exported.with_suffix(".apk.idsig").unlink(missing_ok=True)
+
+
 def export_target(godot, project, target, output, scratch, fixture):
     preset, filename = PRESETS[target]
     output.mkdir(parents=True)
     exported = output / filename
-    run_godot(godot, ["--path", project, "--export-release", preset, exported], scratch)
+    if target == "android":
+        export_android(godot, project, preset, exported, scratch)
+    else:
+        run_godot(godot, ["--path", project, "--export-release", preset, exported], scratch)
     executable = exported
     if target == "macos":
         binaries = list((exported / "Contents" / "MacOS").glob("*"))
@@ -114,7 +145,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("test")
     package = commands.add_parser("package")
-    package.add_argument("target", choices=["linux", "windows", "macos", "web", "steam"])
+    package.add_argument("target", choices=["android", "linux", "windows", "macos", "web", "steam"])
     args = parser.parse_args()
     godot = os.environ.get("GODOT_EXE") or shutil.which("godot")
     if not godot:

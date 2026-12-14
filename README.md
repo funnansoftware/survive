@@ -1,6 +1,6 @@
 # Survive
 
-Survive is a planned top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, and the web, with a self-hosted multiplayer server.
+Survive is a planned top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, Android, and the web, with a self-hosted multiplayer server.
 
 ## Build and test
 
@@ -15,6 +15,7 @@ With Godot on your PATH, these commands run with the editor window closed. You c
 
 | Package target | Artifact |
 | --- | --- |
+| `android` | Signed preview APK for ARM64 phones and x86-64 emulators. |
 | `macos` | Universal macOS application in a ZIP. Public distribution outside Steam may also require Developer ID signing and notarization. |
 | `windows` | Windows x86-64 executable and project data. |
 | `linux` | Linux x86-64 executable with embedded project data. |
@@ -24,6 +25,14 @@ With Godot on your PATH, these commands run with the editor window closed. You c
 The workflows in `.github/workflows/` run on pushes to `main`, pull requests to `main`, and manual dispatch. Download the ZIPs from a completed Actions run. Store uploads and release signing are separate publishing steps.
 
 The Steam archive includes preview-mode SteamPipe manifests in `steampipe/`. The client manifest maps three desktop depots, with Steam Deck using Linux. The second manifest targets a dedicated-server Tool app. Replace the placeholder app and depot IDs with your Steamworks IDs before previewing the mappings.
+
+## Install an Android preview
+
+Open [Android builds](https://github.com/funnansoftware/survive/actions/workflows/android.yml) while signed into GitHub. Select a successful run and download **survive-workflow-check-android** (or **survive-android** once the game exists) under **Artifacts**. Extract the ZIP, open `survive.apk` and follow the Android installer prompts. The fixture displays “Survive / Build check passed”.
+
+The preview uses `com.funnansoftware.survive.preview` and the runner's debug signing key. Fresh runners generate different keys. If Android reports a signature conflict, uninstall the previous preview first. **Uninstalling deletes its local saves.** These builds are for testing only.
+
+For a local Linux build, install the matching Godot Android debug template, JDK 21 and Android SDK Platform-Tools and Build-Tools. Set `JAVA_HOME` and `ANDROID_HOME`, then run `python3 tools/ci.py package android`. The command verifies the APK signature before packaging.
 
 ## Development containers
 

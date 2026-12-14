@@ -1,4 +1,4 @@
-"""Install the pinned standard Godot editor and desktop/web export templates."""
+"""Install the pinned standard Godot editor and desktop, web and Android export templates."""
 
 import argparse
 import hashlib
@@ -82,7 +82,7 @@ def template_root(system):
 def install_templates(root, work):
     destination = root / f"{VERSION}.stable"
     destination.mkdir(parents=True, exist_ok=True)
-    # Android, iOS, and other unused targets account for most of the unpacked size.
+    # Skip unused templates, including the Android Gradle source archive.
     with zipfile.ZipFile(download("export_templates.tpz", work)) as archive:
         for member in archive.namelist():
             path = Path(member)
@@ -90,7 +90,7 @@ def install_templates(root, work):
                 continue
             name = path.name
             if name.startswith(("web_", "linux_", "windows_")) or name in (
-                "macos.zip", "icudt_godot.dat", "version.txt"
+                "android_debug.apk", "macos.zip", "icudt_godot.dat", "version.txt"
             ):
                 copy_member(archive, member, destination / name, executable=name.startswith("linux_"))
     if (destination / "version.txt").read_text().strip() != f"{VERSION}.stable":
