@@ -12,6 +12,7 @@ const FOOTFALL := Hero.STRIDE / 2.0
 @onready var size: Vector2 = $Ground.texture.get_size()
 @onready var controls := $Interface/Controls
 @onready var rain := $Rain
+@onready var tracks := $Tracks
 var hero := Hero.new()
 var reflection := Hero.new()
 var distance := 0.0
@@ -95,12 +96,19 @@ func _update_pose(before: Vector2, delta: float) -> void:
 	hero.pose(direction, distance, elapsed)
 	reflection.position = player.position
 	reflection.pose(direction, distance, elapsed)
-	var feet := player.position
-	var wet: bool = rain.is_wet(feet)
-	var entering: bool = wet and not rain.is_wet(before)
-	if floori(distance / FOOTFALL) > stride or entering:
-		$Audio.step(wet)
-		rain.footstep(feet, direction, wet, stride % 2 == 0)
+	# Use the individual boot for shoreline contacts. Entering clear water also
+	# triggers a splash between footfalls, without leaving an extra print.
+	var left := stride % 2 == 0
+	var boot := player.position + direction.orthogonal() * (3.0 if left else -3.0)
+	var entering: bool = rain.is_wet(player.position) and not rain.is_wet(before)
+	var struck := floori(distance / FOOTFALL) > stride
+	if entering or (struck and rain.is_wet(boot)):
+		tracks.wash()
+		rain.splash(player.position if entering else boot, direction)
+		$Audio.step(true)
+	elif struck:
+		tracks.stamp(boot, direction, left)
+		$Audio.step(false, tracks.is_mud(boot))
 
 
 func _notification(what: int) -> void:

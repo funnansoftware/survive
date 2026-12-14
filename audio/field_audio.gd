@@ -36,7 +36,7 @@ func _ready() -> void:
 		_steps.append(voice)
 
 
-func step(wet: bool) -> void:
+func step(wet: bool, soft := false) -> void:
 	if _muted or _steps.is_empty():
 		return
 	var clips := SPLASH if wet else MUD
@@ -44,7 +44,7 @@ func step(wet: bool) -> void:
 	var voice := _steps[_next_voice]
 	_next_voice = (_next_voice + 1) % _steps.size()
 	voice.stream = clips[_variation]
-	voice.pitch_scale = _random.randf_range(0.93, 1.07)
+	voice.pitch_scale = _random.randf_range(0.93, 1.07) * (0.74 if soft else 1.0)
 	voice.play()
 
 

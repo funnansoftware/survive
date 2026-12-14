@@ -33,7 +33,7 @@ func _run() -> void:
 	check(field.camera.position.x > start_camera.x and field.camera.position.x < pos.x,
 		"The camera should trail the moving player.")
 	check(field.reflection.position == pos, "Reflection must track the boots.")
-	check(field.rain._steps.any(func(step): return step.wet), "Water should react to walking.")
+	check(not field.rain._splashes.is_empty(), "Water should react to walking.")
 	await physics_frame
 	check(field.player.position == pos, "Player should stop on release.")
 
@@ -71,6 +71,63 @@ func _run() -> void:
 	var stopped: float = field.distance
 	await physics_frame
 	check(is_equal_approx(stopped, field.distance), "No footfalls when stationary.")
+	await _test_bank(field)
 	field.queue_free()
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
+
+
+func _test_bank(field) -> void:
+	var tracks = field.tracks
+	var patch := Vector2(600, 494)
+	check(tracks.is_mud(patch) and not field.rain.is_wet(patch), "Clay must not reflect or splash.")
+	check(not tracks.is_mud(Vector2(796,469)), "Clear water is not clay.")
+	field.player.position = Vector2(655, 494)
+	Input.action_press("west")
+	for frame in 57:
+		await physics_frame
+	Input.action_release("west")
+	check(tracks._prints.size() >= 5, "Both boots should make an impression in clay.")
+	if tracks._prints.size() >= 2:
+		var a = tracks._prints[0]
+		var b = tracks._prints[1]
+		check(a.point.x > b.point.x and (a.point.y-494) * (b.point.y-494) < 0,
+			"Tracks should alternate and move in the direction of travel.")
+		check(a.age > b.age, "Old prints should stay behind the player.")
+	var count: int = tracks._prints.size()
+	for frame in 5:
+		await physics_frame
+	check(tracks._prints.size() == count, "Standing still should not stamp boot prints.")
+	var bank := Vector2(700, 450)
+	tracks.stamp(patch, Vector2.RIGHT, true)
+	for i in tracks.TRANSFER_STEPS:
+		tracks.stamp(bank, Vector2.RIGHT, i % 2 == 0)
+		check(tracks._prints[-1].strength < tracks._prints[-2].strength, "Mud should wear off.")
+	count = tracks._prints.size()
+	tracks.stamp(bank, Vector2.RIGHT, true)
+	check(tracks._prints.size() == count, "Clean boots should leave no marks.")
+	tracks.stamp(patch, Vector2.RIGHT, true)
+	field.player.position = Vector2(720, 450)
+	Input.action_press("east")
+	for frame in 38:
+		await physics_frame
+	Input.action_release("east")
+	check(tracks._remaining == 0, "Stepping into water washes the boots.")
+	tracks._process(tracks.LIFETIME)
+	check(tracks._prints.is_empty(), "Rain should eventually wash the impressions away.")
+
+	var plants = field.get_node("Scenery")._plants
+	for anchor in [Vector2(610,469), Vector2(610,435)]:
+		var patch_plants = plants.filter(func(plant): return plant.position == anchor)
+		check(patch_plants.size() == 1, "Expected a clump at %s." % anchor)
+		if patch_plants.is_empty():
+			continue
+		var clump = patch_plants.front()
+		field.player.position = anchor - Vector2(5,0)
+		for frame in 8:
+			await physics_frame
+		check(clump.skew > 0.45 and clump.position == anchor, "Bend away from the player with fixed roots.")
+		field.player.position = bank
+		for frame in 40:
+			await physics_frame
+		check(absf(clump.skew) < 0.015, "The blades should spring back.")

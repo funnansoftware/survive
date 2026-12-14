@@ -4,13 +4,13 @@ Survive is a top-down, pixel-art survival crafting game from Funnan Software. Pl
 
 ## Rainy field
 
-The first playable scene is an exploration prototype. Walk east from the crossroads to see the traveller reflected in the large puddle. Rain and boots make separate rings. The camera eases to a stop at the map edges.
+The first playable scene is an exploration prototype. Walk east from the crossroads to see the traveller reflected in the large puddle. Rain and boots make separate rings. Head southwest from the crossroads, then west across the brown pool. The clay holds alternating boot prints for up to 24 seconds. Boots track mud for four more steps or until rinsed in clear water. Walk north from the pool to brush through cattails and tall grass. The camera eases to a stop at the map edges.
 
 - Drag anywhere on the screen with a finger or mouse. Release to stop.
 - Use WASD, arrow keys, a controller’s left stick or D-pad.
 - Tap the speaker or press M to toggle ambience and footsteps.
 
-The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for footfalls, ripples and reflections. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
+The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for splashes, ripples and reflections. The matching `mud.png` and `meadow.png` control boot impressions and plant placement. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
 
 ## Build and test
 

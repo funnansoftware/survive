@@ -17,6 +17,11 @@ const REEDS := [
 	preload("res://art/field/reeds1.png"),
 	preload("res://art/field/reeds2.png")
 ]
+const GRASS := [
+	preload("res://art/field/tall0.png"),
+	preload("res://art/field/tall1.png"),
+	preload("res://art/field/tall2.png")
+]
 # Trunk positions leave the wheel ruts and the center of the crossroads open.
 const GROVE := [
 	Vector2(522,409), Vector2(464,388), Vector2(560,357), Vector2(602,322),
@@ -44,6 +49,35 @@ const RAILS := [
 	Vector2(792,623), Vector2(815,173), Vector2(475,735), Vector2(373,741),
 	Vector2(135,696), Vector2(1291,719), Vector2(1378,720),
 ]
+
+# The base of each clump is its pivot. Skew bends the top sideways and lowers
+# it while keeping the roots, the Y-sort position and the wind shader in place.
+class Plant extends Sprite2D:
+	var side := 0.0
+	var speed := 0.0
+
+	func brush(feet: Vector2, delta: float) -> void:
+		var separation := (position - feet) / Vector2(19, 14)
+		var radius_squared := separation.length_squared()
+		if radius_squared >= 1.0:
+			if speed == 0.0 and skew == 0.0:
+				return
+			side = 0.0
+			if absf(skew) < 0.01 and absf(speed) < 0.2:
+				skew = 0.0
+				speed = 0.0
+				return
+		elif side == 0.0:
+			# Keep the direction of first contact until the player exits.
+			side = -1.0 if separation.x < 0.0 else 1.0
+		var target := side * 0.91 * (1.0 - smoothstep(0.0, 1.0, radius_squared))
+		# A damped spring lets the tips overshoot on release.
+		speed += ((target - skew) * 590.0 - speed * 21.0) * delta
+		skew += speed * delta
+
+
+var _plants: Array[Plant] = []
+var _wind := ShaderMaterial.new()
 var _trees: Array[Sprite2D] = []
 var _lights: Array[Sprite2D] = []
 var _player: Node2D
@@ -87,18 +121,57 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial) 
 		halo.position = Vector2(19, -33)
 		lamp.add_child(halo)
 		_lights.append(halo)
-	# Wind-blown reeds hug the banks. A fixed seed keeps the map stable.
-	var wind := ShaderMaterial.new()
-	wind.shader = preload("res://world/wind.gdshader")
+	_grow_plants(rng)
+
+
+func _grow_plants(rng: RandomNumberGenerator) -> void:
+	_wind.shader = preload("res://world/wind.gdshader")
+	# A passable bank west of the crossroads.
+	_plant(REEDS[0], Vector2(598, 467))
+	_plant(REEDS[2], Vector2(610, 469))
+	_plant(REEDS[1], Vector2(622, 472))
+	_plant(GRASS[1], Vector2(588, 441))
+	_plant(GRASS[0], Vector2(599, 433))
+	_plant(GRASS[2], Vector2(610, 435))
+	_plant(GRASS[1], Vector2(620, 430))
+	_plant(REEDS[2], Vector2(763, 435))
+	_plant(REEDS[0], Vector2(777, 431))
+
+	# Reeds grow on the far banks of pools, keeping the walking surface visible.
 	var water := preload("res://art/field/water.png").get_image()
+	var mud := preload("res://art/field/mud.png").get_image()
 	for i in 5200:
 		var x := rng.randi_range(12, water.get_width()-13)
 		var y := rng.randi_range(22, water.get_height()-13)
-		if Vector2(x, y).distance_to(_player.position) < 28.0:
+		if water.get_pixel(x, y).r > 0.5 or mud.get_pixel(x, y).r > 0.5:
 			continue
-		if water.get_pixel(x, y).r < 0.5 and water.get_pixel(x, y+10).r > 0.5:
-			var reed := _prop(REEDS[rng.randi_range(0, 2)], Vector2(x,y))
-			reed.material = wind
+		if water.get_pixel(x, y+10).r > 0.5 or mud.get_pixel(x, y+10).r > 0.5:
+			_plant(REEDS[rng.randi_range(0, 2)], Vector2(x, y))
+
+	var meadow := preload("res://art/field/meadow.png").get_image()
+	for i in 160:
+		var cx := rng.randi_range(30, meadow.get_width()-31)
+		var cy := rng.randi_range(24, meadow.get_height()-15)
+		for j in rng.randi_range(2, 4):
+			var x := cx + j * 12 - 18
+			var y := cy + rng.randi_range(-6, 6)
+			if meadow.get_pixel(x, y).r > 0.5:
+				_plant(GRASS[rng.randi_range(0, 2)], Vector2(x, y))
+
+
+func _plant(texture: Texture2D, point: Vector2) -> void:
+	if point.distance_squared_to(_player.position) < 28 * 28:
+		return
+	for other in _plants:
+		if other.position.distance_squared_to(point) < 9 * 9:
+			return
+	var plant := Plant.new()
+	plant.texture = texture
+	plant.position = point
+	plant.offset.y = -texture.get_height() / 2.0
+	plant.material = _wind
+	_actors.add_child(plant)
+	_plants.append(plant)
 
 
 func _prop(texture: Texture2D, point: Vector2, collision := Vector2.ZERO, flipped := false) -> Sprite2D:
@@ -116,7 +189,7 @@ func _prop(texture: Texture2D, point: Vector2, collision := Vector2.ZERO, flippe
 		hit.shape = shape
 		body.add_child(hit)
 		sprite.add_child(body)
-	if texture not in BUSHES and texture not in REEDS:
+	if texture not in BUSHES:
 		var inverted := Sprite2D.new()
 		inverted.texture = texture
 		inverted.flip_h = flipped
@@ -147,6 +220,12 @@ func shadow(parent: Node, point: Vector2, width: float, height: float) -> void:
 	sprite.position = point
 	sprite.scale = Vector2(width, height) / 32.0
 	parent.add_child(sprite)
+
+
+func _physics_process(delta: float) -> void:
+	var feet := _player.position
+	for plant in _plants:
+		plant.brush(feet, delta)
 
 
 func _process(delta: float) -> void:

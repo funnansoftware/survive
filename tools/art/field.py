@@ -1,12 +1,10 @@
-"""Bake the field and the water mask used by rendering and footsteps.
+"""Bake the field and the terrain masks used by rendering and footsteps.
 Run with Python 3, Pillow, NumPy and SciPy. Game builds use the checked-in PNGs.
 """
 from pathlib import Path
 from random import Random
-from math import sin, cos
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt
 from scipy.interpolate import CubicSpline
 
 OUT = Path(__file__).resolve().parents[2] / "art/field"
@@ -47,28 +45,37 @@ def track():
 
 def pool_depth():
     """Connected lobes give pools a low, foreshortened silhouette."""
-    depth = np.zeros_like(X)-90
     pools = [(796,469,72,28),(849,449,37,11),(756,461,33,16),(830,484,25,12),
-             (599,491,35,14),(560,501,24,8),(633,501,25,7),(661,407,28,11),
-             (740,365,28,10),(929,385,46,12),(983,396,35,9),(532,554,52,18),
-             (279,390,70,20),(242,407,38,18),(305,451,32,8),(353,515,61,15),
-             (618,248,43,15),(580,230,27,13),(366,160,50,13),(145,174,41,18),
+             (661,407,28,11),(929,385,46,12),(983,396,35,9),(532,554,52,18),
+             (279,390,70,20),(242,407,38,18),(305,451,32,8),
+             (366,160,50,13),(145,174,41,18),
              (929,210,80,28),(966,227,38,25),(1008,192,57,16),
-             (1088,440,49,14),(1183,415,40,18),(1177,369,25,13),
-             (650,678,53,25),(682,660,35,15),(560,749,54,13),(317,668,52,21),
-             (184,613,34,21),(845,716,45,19),(1100,607,78,26),(1076,632,44,15),
-             (1276,152,62,26),(1230,163,32,18),(1251,768,49,19),(413,796,32,10),
-             (597,854,41,13),(77,408,43,9),(1369,350,60,21),(514,60,41,13)]
+             (1177,369,25,13),(650,678,53,25),(682,660,35,15),(317,668,52,21),
+             (184,613,34,21),(1100,607,78,26),(1076,632,44,15),
+             (1276,152,62,26),(1230,163,32,18),(413,796,32,10),
+             (597,854,41,13),(77,408,43,9),(514,60,41,13)]
+    clay = [(599,491,46,18),(560,501,24,10),(633,497,31,12),(740,365,28,10),
+            (353,515,61,15),(618,248,43,15),(580,230,27,13),(1088,440,49,14),
+            (1183,415,40,18),(560,749,54,13),(845,716,45,19),(1251,768,49,19),
+            (1369,350,60,21)]
+    roughness = noise(11,5)*1.8+noise(5,2)*1.2+noise(3,1)*.6
+    water_depth, clay_depth = lobes(pools), lobes(clay)
+    return np.maximum(water_depth, clay_depth)+roughness, clay_depth>water_depth
+
+
+def lobes(pools):
+    depth = np.full_like(X, -90)
     for x,y,w,h in pools:
         area = np.s_[y-h-12:y+h+12,x-w-20:x+w+20]
         d = h*(1-np.hypot((X[area]-x)/w,(Y[area]-y)/h))
         depth[area] = np.maximum(depth[area],d)
-    return depth+noise(11,5)*1.8+noise(5,2)*1.2+noise(3,1)*.6
+    return depth
 
 
 road, rut = track()
-depth = pool_depth()
+depth, clay = pool_depth()
 wet = depth>0
+soft = wet & clay
 rough = noise(6,4)
 fine = noise(3,2)
 flecks = noise(2,1)
@@ -96,9 +103,18 @@ v = 3.85+silver*.86+np.clip(depth/6,0,1)-np.clip((3-depth)*.48,0,2)
 water = palette("34403e 424e4c 455b5e 4d696f 5d7a82 708f99 85a3ac 9eb7bc",v)
 water[(depth<1.25)&(np.roll(depth,2,0)>depth)&(rough>-.65)] = (153,176,175)
 water[(depth<1.15)&(np.roll(depth,-2,0)>depth)] = (53,58,53)
+# Clay has a dark bank, warm churned clods, and a broken film of rainwater.
+glaze = np.clip(depth/5,0,1)
+clods = rough*.48 + fine*.26 + flecks*.20 + silver*.32
+ooze = palette("392821 4c3329 613c2c 794830 8a5337 996044 a7704d b77f59",
+               1.9 + glaze*2.94 + clods)
+ooze[(depth<1.45)&(np.roll(depth,2,0)>depth)&(rough>-.35)] = (177,125,85)
+ooze[(depth>2)&(fine>.98)&(flecks>-.2)] = (169,126,95)
+water[soft] = ooze[soft]
 field = Image.fromarray(np.where(wet[:,:,None],water,np.where(meadow[:,:,None],grass,mud)))
 draw = ImageDraw.Draw(field)
-Image.fromarray(wet.astype('uint8')*255).save(OUT/'water.png')
+for name, mask in [('water',wet & ~clay), ('mud',soft), ('meadow',meadow)]:
+    Image.fromarray(mask.astype('uint8')*255).save(OUT/f'{name}.png')
 
 
 def dash(x,y,l,color):
@@ -129,7 +145,8 @@ for _ in range(41000):
     x,y=rand(0,W-1),rand(0,H-1)
     if wet[y,x]:
         if rand(1,15)==1:
-            dash(x,y,rand(1,6),pick(('#89a6ae','#9bb7be','#c4d3ca')))
+            glints = ('#ad8567','#bd8f6a','#bea284') if soft[y,x] else ('#89a6ae','#9bb7be','#c4d3ca')
+            dash(x,y,rand(1,6),pick(glints))
     elif meadow[y,x]:
         color = pick(('#496238','#6a8045','#354b32','#314b32','#51683a'))
         dash(x,y,rand(0,2),color)
@@ -268,14 +285,41 @@ for x in [19,24,30]:
     tuft(x,61,rand(5,9),pick(sedges))
 lamp.save(OUT/'lantern.png')
 
+def blades(width, height, colors):
+    """Fan of individual grass blades with curved tips and shaded roots."""
+    shadow, dark, mid, lit = colors
+    floor = height-1
+    for layer in (1, .7):
+        for i in range(12):
+            x = rand(3, width-4)
+            side = -1 if x < width//2 else 1
+            length = int(rand(height//2, height-1) * layer)
+            tip = min(width-1,max(1,x+side*rand(0,5)))
+            y = floor-length
+            bend = (x+side, y+length//3)
+            draw.line([(x,floor),bend,(tip,y)], shadow, 2)
+            draw.line([(x-1,floor-1),bend,(tip,y)], pick([dark,mid,mid]))
+            draw.line([bend,(tip,y)], pick([lit,mid]))
+            dash(x-1,floor,1,shadow)
+
+
 for n in range(3):
-    plant = Image.new('RGBA',(24,23))
+    plant = Image.new('RGBA',(20,16))
     draw = ImageDraw.Draw(plant)
-    for x in (8,15,11):
-        tuft(x,22,rand(9,14),sedges[n])
-    for x in (7,11,14,17):
-        top = rand(1,9)
-        draw.line((x,18,x+2,top),'#8c9650')
-        box(x+1,top,2,5,'#60402c' if n==2 else '#465832')
-        box(x+1,top,1,4,'#d6b35c' if n==2 else '#8ea84b')
+    blades(20,16,sedges[n])
+    plant.save(OUT/f'tall{n}.png')
+
+    plant = Image.new('RGBA',(24,27))
+    draw = ImageDraw.Draw(plant)
+    for x in (7,15) if n==0 else (5,12,18):
+        top = rand(1,5)
+        draw.line((x,25,x+1,top+4),'#a8a34c')
+        box(x+1,top-1,1,10,'#443327')
+        box(x,top,3,7,'#48291e')
+        box(x,top+1,2,5,'#874529' if n!=1 else '#a36930')
+        box(x,top+1,1,3,'#d88d42')
+    leaves = Image.new('RGBA',(24,18))
+    draw = ImageDraw.Draw(leaves)
+    blades(24,18,sedges[n])
+    plant.alpha_composite(leaves,(0,9))
     plant.save(OUT/f'reeds{n}.png')
