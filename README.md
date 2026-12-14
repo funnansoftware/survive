@@ -4,7 +4,7 @@ Survive is a top-down, pixel-art survival crafting game from Funnan Software. Pl
 
 ## Rainy field
 
-The first playable scene is an exploration prototype. Walk east from the crossroads to see the traveller reflected in the large puddle. Rain and boots make separate rings. Head southwest from the crossroads, then west across the brown pool. The clay holds alternating boot prints for up to 24 seconds. Boots track mud for four more steps or until rinsed in clear water. Walk north from the pool to brush through cattails and tall grass. The camera eases to a stop at the map edges.
+The first playable scene is an exploration prototype. Walk east from the crossroads to see the traveller reflected in the large puddle. Rain and boots make separate rings. Head southwest from the crossroads, then west across the damp wheel ruts. The clay holds alternating boot prints for up to 24 seconds. Boots track mud for four more steps or until rinsed in clear water. Walk north from the mud to brush through cattails and tall grass. Blades part around you in the middle of a clump. Grazing an edge shifts only the nearby stems. The camera eases to a stop at the map edges.
 
 - Drag anywhere on the screen with a finger or mouse. Release to stop.
 - Use WASD, arrow keys, a controller’s left stick or D-pad.

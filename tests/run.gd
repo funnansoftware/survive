@@ -123,11 +123,36 @@ func _test_bank(field) -> void:
 		if patch_plants.is_empty():
 			continue
 		var clump = patch_plants.front()
-		field.player.position = anchor - Vector2(5,0)
-		for frame in 8:
+		await _check_brushing(field, clump, anchor, bank)
+
+
+func _check_brushing(field, clump, anchor: Vector2, bank: Vector2) -> void:
+	# A center crossing should part the stems on both sides. A glancing
+	# touch should disturb only the closer layers. Exercise both edges.
+	for dx in [0.0, -12.0, 12.0]:
+		field.player.position = anchor + Vector2(dx, 0)
+		var previous := PackedVector2Array(clump.bends)
+		for frame in 12:
 			await physics_frame
-		check(clump.skew > 0.45 and clump.position == anchor, "Bend away from the player with fixed roots.")
+			for i in clump.SECTIONS:
+				check(previous[i].distance_to(clump.bends[i]) < 2.0, "No sudden snap on contact.")
+				check(absf(clump.bends[i].x) < clump.frame_size.y * 0.3, "Limit the bend.")
+			previous = PackedVector2Array(clump.bends)
+		check(clump.position == anchor, "Roots should stay put.")
+		if dx == 0.0:
+			check(clump.bends[1].x < -2.0 and clump.bends[2].x > 2.0,
+				"Part the center of the clump around the character.")
+		else:
+			var near_index := 0 if dx < 0 else 3
+			var far_index := 3 - near_index
+			check(clump.bends[near_index].x * signf(dx) < -1.0,
+				"The closest blades should bend away from a passing player.")
+			check(clump.bends[far_index] == Vector2.ZERO, "Leave the far side undisturbed.")
 		field.player.position = bank
-		for frame in 40:
+		for frame in 60:
 			await physics_frame
-		check(absf(clump.skew) < 0.015, "The blades should spring back.")
+			for i in clump.SECTIONS:
+				check(clump.bends[i].length() <= previous[i].length() + 0.001,
+					"Plants should ease back without bouncing.")
+			previous = PackedVector2Array(clump.bends)
+		check(not clump.active, "Bending should stop after the player leaves.")

@@ -69,17 +69,17 @@ func _draw() -> void:
 		# than heel, with raised clay catching the light at the lip.
 		draw_set_transform(boot.point, boot.angle, Vector2(-1 if boot.left else 1, 1))
 		if boot.in_clay:
-			var rim := Color("d79560", opacity*0.72)
+			var rim := Color("a88a6d", opacity*0.72)
 			draw_rect(Rect2(2, -3, 1, 4), rim)
 			draw_rect(Rect2(-1, 5, 3, 1), rim)
 			draw_rect(Rect2(2, 3, 1, 2), rim)
 		draw_rect(Rect2(-1, -5, 3, 1), shade)
 		draw_rect(Rect2(-3, -4, 5, 4), shade)
 		draw_rect(Rect2(-2, 0, 4, 1), shade)
-		draw_rect(Rect2(0, 1, 2, 1), Color("603728", opacity))
+		draw_rect(Rect2(0, 1, 2, 1), Color("513d31", opacity))
 		draw_rect(Rect2(-2, 2, 4, 3), shade)
 		if boot.in_clay:
-			var glint := Color("a67451", opacity * smoothstep(0.14, 1.0, age) * 0.66)
+			var glint := Color("907863", opacity * smoothstep(0.14, 1.0, age) * 0.66)
 			draw_rect(Rect2(-2, -3, 2, 1), glint)
 			draw_rect(Rect2(0, 3, 1, 1), glint)
 			if age < 0.29:
@@ -88,5 +88,5 @@ func _draw() -> void:
 					var offset: Vector2 = velocity * age + Vector2.DOWN * 150 * age * age
 					if offset.y < 0:
 						var pixel := (boot.point + offset).round()
-						draw_rect(Rect2(pixel, Vector2(2, 2)), Color("532d20"))
-						draw_rect(Rect2(pixel, Vector2.ONE), Color("bb8051"))
+						draw_rect(Rect2(pixel, Vector2(2, 2)), Color("48382f"))
+						draw_rect(Rect2(pixel, Vector2.ONE), Color("957b60"))

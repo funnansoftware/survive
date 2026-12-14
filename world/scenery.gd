@@ -50,31 +50,7 @@ const RAILS := [
 	Vector2(135,696), Vector2(1291,719), Vector2(1378,720),
 ]
 
-# The base of each clump is its pivot. Skew bends the top sideways and lowers
-# it while keeping the roots, the Y-sort position and the wind shader in place.
-class Plant extends Sprite2D:
-	var side := 0.0
-	var speed := 0.0
-
-	func brush(feet: Vector2, delta: float) -> void:
-		var separation := (position - feet) / Vector2(19, 14)
-		var radius_squared := separation.length_squared()
-		if radius_squared >= 1.0:
-			if speed == 0.0 and skew == 0.0:
-				return
-			side = 0.0
-			if absf(skew) < 0.01 and absf(speed) < 0.2:
-				skew = 0.0
-				speed = 0.0
-				return
-		elif side == 0.0:
-			# Keep the direction of first contact until the player exits.
-			side = -1.0 if separation.x < 0.0 else 1.0
-		var target := side * 0.91 * (1.0 - smoothstep(0.0, 1.0, radius_squared))
-		# A damped spring lets the tips overshoot on release.
-		speed += ((target - skew) * 590.0 - speed * 21.0) * delta
-		skew += speed * delta
-
+const Plant := preload("res://world/plant.gd")
 
 var _plants: Array[Plant] = []
 var _wind := ShaderMaterial.new()
@@ -165,10 +141,8 @@ func _plant(texture: Texture2D, point: Vector2) -> void:
 	for other in _plants:
 		if other.position.distance_squared_to(point) < 9 * 9:
 			return
-	var plant := Plant.new()
-	plant.texture = texture
+	var plant := Plant.new(texture)
 	plant.position = point
-	plant.offset.y = -texture.get_height() / 2.0
 	plant.material = _wind
 	_actors.add_child(plant)
 	_plants.append(plant)

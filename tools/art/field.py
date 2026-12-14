@@ -89,28 +89,29 @@ light = cloud*.58+noise(19,10)*.52+rough*.47+fine*.28+flecks*.21
 grass = palette("1c3430 244136 304d38 3f5c3e 536e43 67804b 829352 99a95f",light+3.7)
 # Soil gets cooler and darker beside water; traces of sky in the wheel tracks.
 damp = np.clip((depth+7)/5,0,1)
+# The track soaks gradually into clay. Only clear water has a sharp bank.
+damp[clay] *= .48
 ruts = np.clip(1-rut/6+fine*.15,0,1)
 soil = 3.6+light*.78+noise(8,2)*.34+flecks*.17 - damp*1.8-ruts*1.25
 soil += np.clip((25-edge)/21,0,1)*.81
 mud = palette("292b2a 373231 493b32 574337 684f3f 795d48 8f7155 a48360",soil)
 mud[(ruts>.72)&(noise(15,3)>.22)] = (85,78,72)
 mud[(ruts>.73)&(noise(9,2)>1.1)] = (111,102,88)
-mud[(depth>-2)&(depth<-.9)&(flecks>-.4)] = (120,97,73)
-mud[(depth>=-.9)] = (52,47,42)
+mud[~clay&(depth>-2)&(depth<-.9)&(flecks>-.4)] = (120,97,73)
+mud[~clay&(depth>=-.9)] = (52,47,42)
 # Broken cloud reflections and sharp glints at the downhill lip.
 silver = noise(62,24)+noise(26,9)*.6+noise(12,2)*.24
 v = 3.85+silver*.86+np.clip(depth/6,0,1)-np.clip((3-depth)*.48,0,2)
 water = palette("34403e 424e4c 455b5e 4d696f 5d7a82 708f99 85a3ac 9eb7bc",v)
 water[(depth<1.25)&(np.roll(depth,2,0)>depth)&(rough>-.65)] = (153,176,175)
 water[(depth<1.15)&(np.roll(depth,-2,0)>depth)] = (53,58,53)
-# Clay has a dark bank, warm churned clods, and a broken film of rainwater.
-glaze = np.clip(depth/5,0,1)
-clods = rough*.48 + fine*.26 + flecks*.20 + silver*.32
-ooze = palette("392821 4c3329 613c2c 794830 8a5337 996044 a7704d b77f59",
-               1.9 + glaze*2.94 + clods)
-ooze[(depth<1.45)&(np.roll(depth,2,0)>depth)&(rough>-.35)] = (177,125,85)
-ooze[(depth>2)&(fine>.98)&(flecks>-.2)] = (169,126,95)
-water[soft] = ooze[soft]
+# A thin film of rain cools the deeper mud. Keep the rut texture at the edge.
+glaze = np.clip((depth + rough*.8 + fine*.5 + 1.5)/6, 0, 1)
+ooze = palette("3b332f 493b33 534237 5c4b40 6b584b 7b695c 867769",
+               3.55 + light*.4 + rough*.32 + fine*.28 + silver*.38)
+ooze[(fine>1.1)&(flecks>.1)] = (126,111,97)
+blend = glaze[soft, None]
+water[soft] = mud[soft]*(1-blend) + ooze[soft]*blend
 field = Image.fromarray(np.where(wet[:,:,None],water,np.where(meadow[:,:,None],grass,mud)))
 draw = ImageDraw.Draw(field)
 for name, mask in [('water',wet & ~clay), ('mud',soft), ('meadow',meadow)]:
@@ -145,7 +146,7 @@ for _ in range(41000):
     x,y=rand(0,W-1),rand(0,H-1)
     if wet[y,x]:
         if rand(1,15)==1:
-            glints = ('#ad8567','#bd8f6a','#bea284') if soft[y,x] else ('#89a6ae','#9bb7be','#c4d3ca')
+            glints = ('#8c7d6d','#90867b','#a19a8f') if soft[y,x] else ('#89a6ae','#9bb7be','#c4d3ca')
             dash(x,y,rand(1,6),pick(glints))
     elif meadow[y,x]:
         color = pick(('#496238','#6a8045','#354b32','#314b32','#51683a'))
@@ -285,41 +286,43 @@ for x in [19,24,30]:
     tuft(x,61,rand(5,9),pick(sedges))
 lamp.save(OUT/'lantern.png')
 
-def blades(width, height, colors):
-    """Fan of individual grass blades with curved tips and shaded roots."""
+
+def plant_atlas(width, height, colors, stems=()):
+    """Four overlapping layers, grouped by root so a stalk is never cut in two."""
     shadow, dark, mid, lit = colors
+    atlas = Image.new('RGBA', (width*4, height))
     floor = height-1
-    for layer in (1, .7):
-        for i in range(12):
-            x = rand(3, width-4)
-            side = -1 if x < width//2 else 1
-            length = int(rand(height//2, height-1) * layer)
-            tip = min(width-1,max(1,x+side*rand(0,5)))
-            y = floor-length
-            bend = (x+side, y+length//3)
-            draw.line([(x,floor),bend,(tip,y)], shadow, 2)
-            draw.line([(x-1,floor-1),bend,(tip,y)], pick([dark,mid,mid]))
-            draw.line([bend,(tip,y)], pick([lit,mid]))
-            dash(x-1,floor,1,shadow)
+    for group in range(4):
+        plant = Image.new('RGBA', (width, height))
+        pen = ImageDraw.Draw(plant)
+        center = round(width * (0.2 + group*0.2))
+        if group in stems:
+            x = center
+            top = rand(1, 5)
+            pen.line((x,floor-1,x+1,top+4),'#8c964c')
+            pen.line((x+1,top-1,x+1,top+8),'#443327')
+            pen.rectangle((x,top,x+2,top+6),'#48291e')
+            pen.rectangle((x,top+1,x+1,top+5),pick(('#814529','#95602f')))
+            pen.line((x,top+1,x,top+3),'#c78842')
+        # The tips may lean over another section's roots. Keeping that overlap
+        # in the atlas gives a natural edge as the two sections separate.
+        for length_scale in (1, .72):
+            for i in range(3):
+                x = center + i - 1
+                side = -1 if x < width//2 else 1
+                length = int(rand(9,17 if stems else 15) * length_scale)
+                tip = min(width-1,max(1,x+side*rand(0,5)))
+                y = floor-length
+                bend = (x+side, y+length//3)
+                pen.line([(x,floor),bend,(tip,y)], shadow, 2)
+                pen.line([(x-1,floor-1),bend,(tip,y)], pick([dark,mid,mid]))
+                pen.line([bend,(tip,y)], pick([lit,mid]))
+                pen.line((x-1,floor,x,floor),shadow)
+        atlas.alpha_composite(plant, (group*width,0))
+    return atlas
 
 
 for n in range(3):
-    plant = Image.new('RGBA',(20,16))
-    draw = ImageDraw.Draw(plant)
-    blades(20,16,sedges[n])
-    plant.save(OUT/f'tall{n}.png')
-
-    plant = Image.new('RGBA',(24,27))
-    draw = ImageDraw.Draw(plant)
-    for x in (7,15) if n==0 else (5,12,18):
-        top = rand(1,5)
-        draw.line((x,25,x+1,top+4),'#a8a34c')
-        box(x+1,top-1,1,10,'#443327')
-        box(x,top,3,7,'#48291e')
-        box(x,top+1,2,5,'#874529' if n!=1 else '#a36930')
-        box(x,top+1,1,3,'#d88d42')
-    leaves = Image.new('RGBA',(24,18))
-    draw = ImageDraw.Draw(leaves)
-    blades(24,18,sedges[n])
-    plant.alpha_composite(leaves,(0,9))
-    plant.save(OUT/f'reeds{n}.png')
+    plant_atlas(20,16,sedges[n]).save(OUT/f'tall{n}.png')
+    heads = [(0,2), (0,1,3), (0,2,3)][n]
+    plant_atlas(24,27,sedges[n],heads).save(OUT/f'reeds{n}.png')
