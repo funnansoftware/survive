@@ -12,6 +12,25 @@ The first playable scene is an exploration prototype. Walk east from the crossro
 
 The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for splashes, ripples and reflections. The matching `mud.png` and `meadow.png` control boot impressions and plant placement. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
 
+## Reusable field art
+
+Open [the editable example](examples/field_sample.tscn) in Godot and press F6. The [field art guide](examples/README.md) covers the traveller's eight animations, paintable scenery and terrain connections. The player and reflection share the same SpriteFrames resource. The original field keeps its full-resolution background and interaction masks.
+
+To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, sheets and individual PNGs, run these commands from the project root.
+
+```sh
+godot --headless --path . --import
+godot --headless --path . --script tools/art/export_sprites.gd
+```
+
+The checked-in sheets are ready to use. To rebuild one, run its generator below and repeat the import before exporting. Regenerating overwrites edits to that sheet and its resource. The scenery generator reads the imported field and grove sprites. The terrain generator uses NumPy, Pillow and SciPy.
+
+```sh
+godot --headless --path . --script tools/art/traveller.gd
+godot --headless --path . --script tools/art/props.gd
+python3 tools/art/terrain.py
+```
+
 ## Build and test
 
 Use Godot 4.7.2 (standard edition), matching export templates, and Python 3. Open `project.godot` in Godot and press F5, or run `godot --path .` from the repository root.

@@ -18,6 +18,7 @@ func _run() -> void:
 	var field = load("res://world/field.tscn").instantiate()
 	root.add_child(field)
 	await physics_frame
+	_check_art(field)
 	var spawn: Vector2 = field.player.position
 	var start_camera: Vector2 = field.camera.position
 	check(not field.rain.is_wet(spawn), "Spawn on the dry path.")
@@ -33,6 +34,8 @@ func _run() -> void:
 	check(field.camera.position.x > start_camera.x and field.camera.position.x < pos.x,
 		"The camera should trail the moving player.")
 	check(field.reflection.position == pos, "Reflection must track the boots.")
+	check(field.hero.animation == &"walk_right" and field.reflection.animation == field.hero.animation
+		and field.reflection.frame == field.hero.frame, "Reflection must follow the same stride.")
 	check(not field.rain._splashes.is_empty(), "Water should react to walking.")
 	await physics_frame
 	check(field.player.position == pos, "Player should stop on release.")
@@ -156,3 +159,36 @@ func _check_brushing(field, clump, anchor: Vector2, bank: Vector2) -> void:
 					"Plants should ease back without bouncing.")
 			previous = PackedVector2Array(clump.bends)
 		check(not clump.active, "Bending should stop after the player leaves.")
+
+
+func _check_art(field) -> void:
+	var sample := preload("res://examples/field_sample.tscn").instantiate()
+	var clips: SpriteFrames = sample.get_node("Objects/Traveller").sprite_frames
+	check(field.hero.sprite_frames == clips and field.reflection.sprite_frames == clips,
+		"The sample and both field sprites should share one sheet.")
+	for direction in ["front", "right", "back", "left"]:
+		check(clips.get_frame_count("walk_" + direction) == 8, "Full stride for " + direction)
+		check(clips.get_frame_count("idle_" + direction) == 7, "Idle cycle for " + direction)
+	var scenery: TileMapLayer = sample.get_node("Objects/Scenery")
+	var names := {}
+	for cell in scenery.get_used_cells():
+		var tile := scenery.get_cell_tile_data(cell)
+		var prop: String = tile.get_custom_data("prop")
+		names[prop] = true
+		var solid := prop.begins_with("tree") or prop.begins_with("rail") or prop == "lantern"
+		check(tile.get_collision_polygons_count(0) == int(solid), "Collision for " + prop)
+	check(names.size() == 15, "All scenery variants should be paintable.")
+	var terrain: TileSet = sample.get_node("Grass").tile_set
+	var brush := TileMapLayer.new()
+	brush.tile_set = terrain
+	for material in 4:
+		brush.clear()
+		brush.set_cells_terrain_connect([Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN], 0, material, false)
+		var corner := brush.get_cell_tile_data(Vector2i.ZERO)
+		check(corner != null and corner.terrain == material
+			and corner.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_RIGHT_SIDE) == material
+			and corner.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_BOTTOM_SIDE) == material
+			and corner.get_terrain_peering_bit(TileSet.CELL_NEIGHBOR_BOTTOM_RIGHT_CORNER) == -1,
+			"Connect L-shaped terrain without filling its inside corner.")
+	brush.free()
+	sample.free()

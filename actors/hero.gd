@@ -1,53 +1,48 @@
 ## Feet are at the local origin. One 32-pixel stride contains two footfalls.
-extends Node2D
+extends AnimatedSprite2D
 
-const Art := preload("res://actors/hero_art.gd")
+enum Facing { FRONT, RIGHT, BACK, LEFT }
+
 const STRIDE := 32.0
+const IDLE := [&"idle_front", &"idle_right", &"idle_back", &"idle_left"]
+const WALK := [&"walk_front", &"walk_right", &"walk_back", &"walk_left"]
 
-static var _atlas: ImageTexture
-var _view := Art.FRONT
-var _flip := false
-var _frame := 0
+var _view := Facing.FRONT
 
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if _atlas == null:
-		_atlas = ImageTexture.create_from_image(Art.new().bake())
+	sprite_frames = preload("res://art/actors/traveller.tres")
+	animation = IDLE[_view]
+	offset.y = -sprite_frames.get_frame_texture(animation, 0).get_height() * 0.5
 
 
 func pose(direction: Vector2, distance: float, elapsed: float) -> void:
-	var view := _view
-	var flip := _flip
-	var frame: int
 	if direction.is_zero_approx():
-		# Breathe once every two seconds, with a brief blink every other breath.
-		var breath := fmod(elapsed, 2.0)
-		frame = 1 if breath < 0.8 else 0
-		if fmod(elapsed, 4.0) > 3.85:
-			frame = 3
-		elif breath > 1.2:
-			frame = 2
+		animation = IDLE[_view]
+		frame = _idle_frame(elapsed)
+		return
+
+	# Hysteresis keeps a noisy thumbstick near a diagonal from flipping views.
+	var bias := -0.08 if _view == Facing.RIGHT or _view == Facing.LEFT else 0.08
+	if absf(direction.x) > absf(direction.y) + bias:
+		_view = Facing.LEFT if direction.x < 0.0 else Facing.RIGHT
 	else:
-		# Hysteresis keeps a noisy thumbstick near a diagonal from flipping views.
-		var bias := -0.08 if _view == Art.SIDE else 0.08
-		if absf(direction.x) > absf(direction.y) + bias:
-			view = Art.SIDE
-			flip = direction.x < 0.0
-		else:
-			view = Art.BACK if direction.y < 0.0 else Art.FRONT
-			flip = false
-		frame = Art.IDLE_FRAMES + int(distance * Art.WALK_FRAMES / STRIDE) % Art.WALK_FRAMES
-	if frame != _frame or view != _view or flip != _flip:
-		_view = view
-		_flip = flip
-		_frame = frame
-		queue_redraw()
+		_view = Facing.BACK if direction.y < 0.0 else Facing.FRONT
+	animation = WALK[_view]
+	var count := sprite_frames.get_frame_count(animation)
+	frame = int(distance * count / STRIDE) % count
 
 
-func _draw() -> void:
-	var source := Rect2(Vector2i(_frame, _view) * Art.SIZE, Art.SIZE)
-	var dest := Rect2(Vector2(-Art.SIZE.x / 2.0, -Art.SIZE.y), Art.SIZE)
-	if _flip:
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1, 1))
-	draw_texture_rect_region(_atlas, dest, source)
+func _idle_frame(elapsed: float) -> int:
+	# Sample the clip on the field clock so the reflection blinks in sync.
+	var count := sprite_frames.get_frame_count(animation)
+	var period := 0.0
+	for i in count:
+		period += sprite_frames.get_frame_duration(animation, i)
+	var tick := fmod(elapsed * sprite_frames.get_animation_speed(animation), period)
+	for i in count:
+		tick -= sprite_frames.get_frame_duration(animation, i)
+		if tick < 0.0:
+			return i
+	return 0
