@@ -30,7 +30,7 @@ func _sheet() -> Image:
 	var sheet := Image.create(original.get_width(), DIRECTIONS.size() * Art.SIZE.y, false, Image.FORMAT_RGBA8)
 	sheet.blit_rect(original, Rect2i(Vector2i.ZERO, original.get_size()), Vector2i.ZERO)
 	# Mirror each side pose in place so the left row has the same stride order.
-	for column in Art.IDLE_FRAMES + Art.WALK_FRAMES:
+	for column in Art.COLUMNS:
 		var origin := Vector2i(column, Art.SIDE) * Art.SIZE
 		var pose := original.get_region(Rect2i(origin, Art.SIZE))
 		pose.flip_x()
@@ -43,7 +43,7 @@ func _clips(sheet: Texture2D) -> SpriteFrames:
 	clips.remove_animation(&"default")
 	for row in DIRECTIONS.size():
 		var cells: Array[AtlasTexture] = []
-		for column in Art.IDLE_FRAMES + Art.WALK_FRAMES:
+		for column in Art.COLUMNS:
 			var cell := AtlasTexture.new()
 			cell.atlas = sheet
 			cell.region = Rect2i(Vector2i(column, row) * Art.SIZE, Art.SIZE)
@@ -62,4 +62,11 @@ func _clips(sheet: Texture2D) -> SpriteFrames:
 		clips.set_animation_speed(walk, 94.0 * Art.WALK_FRAMES / 32.0)
 		for i in Art.WALK_FRAMES:
 			clips.add_frame(walk, cells[Art.IDLE_FRAMES + i])
+
+		var gather := StringName("gather_" + DIRECTIONS[row])
+		clips.add_animation(gather)
+		clips.set_animation_loop_mode(gather, SpriteFrames.LOOP_NONE)
+		clips.set_animation_speed(gather, 20.0)
+		for i in Art.GATHER_FRAMES:
+			clips.add_frame(gather, cells[Art.IDLE_FRAMES + Art.WALK_FRAMES + i])
 	return clips

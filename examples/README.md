@@ -2,13 +2,35 @@
 
 Open `Godot/project.godot` from the field kit in Godot 4.7.2 and run it with F5. In the Survive repository, open `examples/field_sample.tscn` and use F6. The sample is an editable map with a breathing, blinking traveller. It has no dependency on the game's scripts.
 
-The traveller's animations share a single sheet, `Godot/art/actors/traveller.png`. The kit also includes two full atlases under `Godot/art` and separate PNGs for static props and terrain in `Individual`. To use the editor resources in another project, copy the three subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
+The traveller's animations share a single sheet, `Godot/art/actors/traveller.png`. The kit also includes atlases under `Godot/art` and separate PNGs for static items, props and terrain in `Individual`. To use the editor resources in another project, copy the subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
 
 ## Traveller
 
 Assign `art/actors/traveller.tres` to an AnimatedSprite2D. Keep it centered and set Offset to (0, −18) to put the origin between the boots. Play `idle_front`, `walk_right` or another named clip. A full stride covers 32 pixels.
 
-The sheet uses 40 × 36 cells. From top to bottom the rows face front, right, back and left. Each row contains four idle poses followed by eight walking frames. SpriteFrames repeats idle poses to time the breaths and blink.
+The sheet uses 40 × 36 cells. From top to bottom the rows face front, right, back and left. Each row contains four idle poses, eight walking frames and eleven gathering frames. SpriteFrames repeats idle poses to time the breaths and blink.
+
+Play `gather_front`, `gather_right`, `gather_back` or `gather_left` once to crouch, pick up an item and stand. The clip lasts 0.55 seconds at 20 fps. The hand closes on frame 6 (counting from zero), about 55% of the way through.
+
+## Field supplies
+
+The cells in `art/forage/items.png` are 24 × 24 pixels. From left to right the columns show a stick, a stone, mushrooms, berries and cattails. The top row holds the pack icons, with a backpack and hammer in the last two cells. The second row shows each item in the field and the third shows what remains after gathering. Align both field rows at the bottom center. Use `art/forage/broken_rail.png` for the damaged fence.
+
+## Interface
+
+Use `art/ui/supplies.png` for the small icons. The seven 16 × 16 cells follow the same order as the pack icons. Each has its own outline and shading at this size. Draw both sets at native size on whole pixels.
+
+The five rows of `art/ui/frames.png` and `art/ui/vines.png` are Briar, Dusk, Ember, Birch and Field. Choose a matching row from each sheet. The five 32 × 32 frame tiles in each row are the panel, button, pocket, selected pocket and close button. Use each as a nine-patch with 6-pixel margins and **Tile** on both axes. Keep `field.fnt` and `field.png` together and draw the font at size 11. Use dark panel text for Birch and light text on all buttons and pockets.
+
+Each row of vines is 264 pixels high. Center the transparent overlays on their panels at native size. Separate PNGs for each theme are in `Individual/ui`.
+
+| Overlay | Origin within row | Sprite size | Panel size |
+| --- | --- | --- | --- |
+| Pack | 0, 0 | 244 × 264 | 216 × 236 |
+| Task | 244, 0 | 126 × 55 | 110 × 39 |
+| Action | 244, 56 | 105 × 50 | 89 × 34 |
+| Backpack | 244, 108 | 47 × 47 | 31 × 31 |
+| Notice ends | 292, 108 and 324, 108 | 32 × 42 each | First and last 16 × 26 of the notice |
 
 ## Terrain
 

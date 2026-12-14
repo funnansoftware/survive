@@ -9,6 +9,9 @@
 
 [ext_resource type="Script" path="res://world/tracks.gd" id="7"]
 
+[ext_resource type="Script" path="res://world/gathering.gd" id="8"]
+[ext_resource type="Script" path="res://world/pack_hud.gd" id="9"]
+
 [sub_resource type="CircleShape2D" id="footprint"]
 radius = 6.0
 
@@ -40,6 +43,9 @@ position = Vector2(720,450)
 [node name="Feet" type="CollisionShape2D" parent="Actors/Player"]
 shape = SubResource("footprint")
 
+[node name="Gathering" type="Node2D" parent="."]
+script = ExtResource("8")
+
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(720,437)
 
@@ -50,3 +56,6 @@ script = ExtResource("5")
 
 [node name="Controls" type="Node2D" parent="Interface"]
 script = ExtResource("4")
+
+[node name="Pack" type="Node2D" parent="Interface"]
+script = ExtResource("9")

@@ -5,6 +5,7 @@ signal mute_changed(muted: bool)
 const RADIUS := 30.0
 const MOUSE := -2
 const FREE := -1
+@onready var hud := $"../Pack"
 var finger := FREE
 var origin := Vector2.ZERO
 var stick := Vector2.ZERO
@@ -56,6 +57,9 @@ func _toggle() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if hud.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
 		_toggle()
 	elif event is InputEventScreenTouch:
@@ -109,14 +113,19 @@ func _draw() -> void:
 	for i in 3:
 		draw_rect(Rect2(p + Vector2(-3+i, -2-i), Vector2(1, 5+2*i)), ink)
 	if muted:
-		draw_line(p + Vector2(2,-2), p + Vector2(6,2), ink)
-		draw_line(p + Vector2(2,2), p + Vector2(6,-2), ink)
+		for i in range(-2, 3):
+			draw_rect(Rect2(p + Vector2(4 + i, i), Vector2.ONE), ink)
+			draw_rect(Rect2(p + Vector2(4 + i, -i), Vector2.ONE), ink)
 	else:
-		for size in [3, 6]:
-			draw_arc(p, size, -0.85, 0.85, 8, ink)
+		draw_rect(Rect2(p + Vector2(3, -1), Vector2(1, 3)), ink)
+		draw_rect(Rect2(p + Vector2(6, -2), Vector2(1, 5)), ink)
+		for side in [-1, 1]:
+			draw_rect(Rect2(p + Vector2(2, 2 * side), Vector2.ONE), ink)
+			draw_rect(Rect2(p + Vector2(5, 3 * side), Vector2.ONE), ink)
+			draw_rect(Rect2(p + Vector2(4, 4 * side), Vector2.ONE), ink)
 	if touch_device or finger != FREE:
-		var center := origin if finger != FREE else Vector2(54, get_viewport_rect().size.y - 53)
+		var center := origin.round() if finger != FREE else Vector2(54, get_viewport_rect().size.y - 53)
 		var strength := 1.0 if finger != FREE else 0.48
 		draw_circle(center, RADIUS, Color(0.04, 0.09, 0.1, 0.32 * strength))
 		draw_arc(center, RADIUS, 0, TAU, 48, Color(1, 1, 0.95, 0.48 * strength))
-		draw_circle(center + stick * RADIUS, 11, Color(1, 0.96, 0.83, 0.59 * strength))
+		draw_circle(center + (stick * RADIUS).round(), 11, Color(1, 0.96, 0.83, 0.59 * strength))

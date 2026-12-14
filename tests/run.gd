@@ -1,6 +1,8 @@
 extends SceneTree
 ## Integration checks for the live main scene, run via tools/ci.py test.
 
+const Pack := preload("res://world/inventory.gd")
+
 var failures := 0
 
 
@@ -75,6 +77,9 @@ func _run() -> void:
 	await physics_frame
 	check(is_equal_approx(stopped, field.distance), "No footfalls when stationary.")
 	await _test_bank(field)
+	_test_stacks()
+	await _test_gathering(field)
+	_test_palettes(field)
 	field.queue_free()
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
@@ -162,11 +167,26 @@ func _check_brushing(field, clump, anchor: Vector2, bank: Vector2) -> void:
 
 
 func _check_art(field) -> void:
+	var hud = field.hud
+	check(hud.ICONS.get_size() == Vector2(112, 16), "Seven native 16px HUD icons.")
+	check(hud.FRAMES.get_size() == Vector2(32 * hud.Frame.size(), 32 * hud.THEMES.size()),
+		"Five palettes with one tile per UI frame.")
+	check(hud.VINES.get_size() == Vector2(384, hud.VINE_ROW * hud.THEMES.size()),
+		"One row of native pixel vine borders per palette.")
+	check(hud.PACK_VINES.size == hud.PANEL + Vector2(28, 28) and
+		hud.PACK_VINES.size.x <= 270 and hud.PACK_VINES.size.y <= 270,
+		"Keep the full pack border visible in portrait and landscape.")
+	for frame in hud._frames:
+		check(frame.axis_stretch_horizontal == StyleBoxTexture.AXIS_STRETCH_MODE_TILE and
+			frame.axis_stretch_vertical == StyleBoxTexture.AXIS_STRETCH_MODE_TILE,
+			"Panel detail should tile at the same resolution as the field.")
 	var sample := preload("res://examples/field_sample.tscn").instantiate()
 	var clips: SpriteFrames = sample.get_node("Objects/Traveller").sprite_frames
 	check(field.hero.sprite_frames == clips and field.reflection.sprite_frames == clips,
 		"The sample and both field sprites should share one sheet.")
 	for direction in ["front", "right", "back", "left"]:
+		check(clips.get_frame_count("gather_" + direction) == 11 and
+			not clips.get_animation_loop("gather_" + direction), "One gathering action for " + direction)
 		check(clips.get_frame_count("walk_" + direction) == 8, "Full stride for " + direction)
 		check(clips.get_frame_count("idle_" + direction) == 7, "Idle cycle for " + direction)
 	var scenery: TileMapLayer = sample.get_node("Objects/Scenery")
@@ -192,3 +212,180 @@ func _check_art(field) -> void:
 			"Connect L-shaped terrain without filling its inside corner.")
 	brush.free()
 	sample.free()
+
+
+func _test_stacks() -> void:
+	var pack := Pack.new()
+	check(pack.add(Pack.Item.STICK, 5), "Split large pickups.")
+	check(pack.slots[0].count == 4 and pack.slots[1].count == 1, "Enforce stack limits.")
+	check(not pack.consume(Pack.REPAIR) and pack.count(Pack.Item.STICK) == 5,
+		"Missing ingredients should leave the pack untouched.")
+	pack.add(Pack.Item.CATTAIL, 2)
+	check(pack.consume(Pack.REPAIR) and pack.count(Pack.Item.STICK) == 2
+		and pack.count(Pack.Item.CATTAIL) == 0, "Consume across slots and preserve surplus.")
+	check(pack.add(Pack.Item.STONE, 27), "Use every free slot.")
+	check(not pack.add(Pack.Item.STONE, 2) and pack.count(Pack.Item.STONE) == 27,
+		"Refuse a partial pickup if there is not enough room.")
+	check(pack.add(Pack.Item.STONE), "Fill a partial stack even when all slots are occupied.")
+
+
+func _pad(field, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = true
+	field.controls._input(event)
+
+
+func _tap(field, point: Vector2) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = 2
+	event.position = point
+	event.pressed = true
+	field.controls._input(event)
+	event.pressed = false
+	field.controls._input(event)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _test_gathering(field) -> void:
+	var action = field.gathering
+	var pack: Pack = action.pack
+	var hud = field.hud
+	check(pack.slots.count(null) == Pack.CAPACITY, "Walking never auto-harvests.")
+	field.player.position = Vector2(574, 414)
+	await _frames(2)
+	action.interact()
+	check(not action.busy and not action.repaired, "Cannot repair with an empty pack.")
+	check(hud._seconds > 0 and hud._pickups.is_empty(), "Keep the missing materials hint.")
+	check(not field.player.test_move(field.player.global_transform, Vector2.UP * 32),
+		"The broken rail has an open gap.")
+
+	field.player.position = Vector2(720, 450)
+	await _frames(2)
+	var spawn: Vector2 = field.player.position
+	field.controls._contact(1, Vector2(60, 155), true)
+	_tap(field, hud._action_button().get_center())
+	check(field.controls.finger == 1, "Gathering with a second finger preserves the stick.")
+	field.controls._contact(1, Vector2.ZERO, false)
+	_pad(field, JOY_BUTTON_A)
+	Input.action_press("east")
+	await _frames(14)
+	check(pack.count(Pack.Item.STICK) == 0 and field.player.position == spawn,
+		"Wait for hand contact and stay still while reaching.")
+	check(hud._pickups.is_empty(), "No pickup icon before hand contact.")
+	check(field.hero.animation == &"gather_left" and field.reflection.frame == field.hero.frame
+		and field.reflection.animation == field.hero.animation, "Mirror the gathering pose.")
+	Input.action_release("east")
+	await _frames(24)
+	check(pack.count(Pack.Item.STICK) == 1 and action.target == null,
+		"One pickup despite repeated input. Remove the harvested target.")
+	check(hud._seconds <= 0 and hud._pickups.size() == 1 and hud._pickups[0].amount == 1
+		and hud._pickups[0].item == Pack.Item.STICK, "Show just the count and icon for the stick.")
+
+	_tap(field, hud._bag_button().get_center())
+	check(hud.open and not quit_on_go_back, "Touch opens the pack and captures Android back.")
+	check(hud._pickups.is_empty(), "Opening the pack clears floating pickups.")
+	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not hud.open, "Back dismisses the pack.")
+	_pad(field, JOY_BUTTON_Y)
+	_pad(field, JOY_BUTTON_DPAD_RIGHT)
+	check(hud.open and hud.selected == 1, "Navigate with a controller.")
+	_pad(field, JOY_BUTTON_DPAD_LEFT)
+	_pad(field, JOY_BUTTON_X)
+	check(not hud.open and pack.count(Pack.Item.STICK) == 0 and action.target.dropped,
+		"Putting down a stack leaves it within reach.")
+	_pad(field, JOY_BUTTON_A)
+	await _frames(37)
+	check(pack.count(Pack.Item.STICK) == 1, "Recover a dropped item.")
+
+	for point in [Vector2(662,450), Vector2(622,461), Vector2(613,458), Vector2(604,431)]:
+		field.player.position = point
+		await _frames(2)
+		var plant: Node2D = action.target.sprite if action.target.item == Pack.Item.CATTAIL else null
+		_pad(field, JOY_BUTTON_A)
+		await _frames(37)
+		if plant:
+			check(not plant.visible, "Harvested cattails leave cut stems.")
+	check(pack.has_materials(Pack.REPAIR), "West bank supplies the fence repair.")
+	field.player.position = Vector2(574, 397)
+	await _frames(2)
+	action.interact()
+	check(not action.busy, "Do not close the fence on the player.")
+	field.player.position = Vector2(574, 414)
+	await _frames(2)
+	_tap(field, hud._action_button().get_center())
+	await _frames(61)
+	check(action.repaired and pack.slots.count(null) == Pack.CAPACITY,
+		"Repair once using exactly the requested materials.")
+	check(hud._seconds > 0 and hud._pickups.is_empty(), "Repairs still show a confirmation.")
+	check(field.player.test_move(field.player.global_transform, Vector2.UP * 32),
+		"The restored rail closes the gap.")
+
+	field.player.position = Vector2(680, 510)
+	await _frames(2)
+	pack.add(Pack.Item.STONE, Pack.CAPACITY * Pack.LIMIT)
+	var previous = action.target
+	action.interact()
+	check(not action.busy and previous != null and action.target == previous,
+		"A full pack leaves the berry bush in the world.")
+	check(hud._seconds > 0 and hud._pickups.is_empty(), "A full pack never shows loot.")
+	action.drop(0)
+	action.drop(1)
+	var last = action._sites[-1]
+	var prior = action._sites[-2]
+	check(last.dropped and prior.dropped and last.sprite.position != prior.sprite.position,
+		"Dropped stacks have separate pickup points.")
+	for site in [prior, last]:
+		field.player.position = site.sprite.position
+		await _frames(2)
+		action.interact()
+		await _frames(34)
+	check(hud._pickups.size() == 2 and hud._seconds <= 0, "Quick pickups rise independently.")
+	if hud._pickups.size() == 2:
+		var older = hud._pickups[0]
+		var newer = hud._pickups[1]
+		check(newer.amount == Pack.LIMIT and newer.item == Pack.Item.STONE, "Show the entire recovered stack.")
+		check(older.opacity() < newer.opacity() and newer.opacity() > 0, "Fade older rewards first.")
+		var pos: Vector2 = newer.position(Transform2D.IDENTITY, 1440)
+		hud._process(0.25)
+		var moved: Vector2 = newer.position(Transform2D.IDENTITY, 1440)
+		check(moved == moved.round() and moved.y < pos.y, "Rise on the pixel grid.")
+	hud._process(hud.LIFETIME)
+	check(hud._pickups.is_empty(), "Clear expired pickup icons.")
+
+
+func _test_palettes(field) -> void:
+	var hud = field.hud
+	var pack: Pack = field.gathering.pack
+	var stones := pack.count(Pack.Item.STONE)
+	_tap(field, hud._bag_button().get_center())
+	_tap(field, hud._slot(5).get_center())
+	# Tap out of order so a button that just cycles cannot pass.
+	for index in [2, 0, 3, 1, 4]:
+		var swatch: Rect2 = hud._swatch(index)
+		check(hud._panel().encloses(swatch) and not swatch.intersects(hud._drop_button()),
+			"Keep swatches inside the pack and clear of Put down.")
+		_tap(field, swatch.get_center())
+		check(hud.theme_index == index, "Tap to select palette %d." % index)
+		for i in hud.Frame.size():
+			check(hud._frames[i].region_rect == Rect2(i * 32, index * 32, 32, 32),
+				"Each frame uses its own tile from the selected row.")
+	_pad(field, JOY_BUTTON_RIGHT_SHOULDER)
+	check(hud.theme_index == 0, "Right shoulder wraps to the first palette.")
+	_pad(field, JOY_BUTTON_LEFT_SHOULDER)
+	check(hud.theme_index == 4, "Left shoulder wraps to the last palette.")
+	var key := InputEventKey.new()
+	key.keycode = KEY_C
+	key.pressed = true
+	field.controls._input(key)
+	check(hud.theme_index == 0 and hud.open and hud.selected == 5,
+		"Cycle colors inside the pack without moving the selected slot.")
+	_pad(field, JOY_BUTTON_B)
+	field.controls._input(key)
+	check(hud.theme_index == 1 and not hud.open, "Preview the next palette in the field.")
+	check(pack.count(Pack.Item.STONE) == stones and hud.selected == 5,
+		"Palette changes leave supplies and selection intact.")
