@@ -1,4 +1,4 @@
-## Export the editor sample and individual PNGs without adding duplicate
+## Export the sample, character sheet and static PNGs without adding duplicate
 ## textures to the project. Run after importing the project in Godot.
 extends SceneTree
 
@@ -65,19 +65,6 @@ func _pack() -> void:
 	for asset in ["art/actors/traveller", "art/props/scenery", "art/tiles/terrain"]:
 		for extension in [".png", ".tres"]:
 			_write("Godot/" + asset + extension, FileAccess.get_file_as_bytes("res://" + asset + extension))
-
-	# Clip timing repeats some idle frames. Export each underlying pose once.
-	var clips := preload("res://art/actors/traveller.tres")
-	var sheet := preload("res://art/actors/traveller.png").get_image()
-	for clip in clips.get_animation_names():
-		var seen := {}
-		for i in clips.get_frame_count(clip):
-			var cell: AtlasTexture = clips.get_frame_texture(clip, i)
-			if seen.has(cell.region):
-				continue
-			seen[cell.region] = true
-			var name := "Individual/traveller/%s_%02d.png" % [clip, seen.size()]
-			_write(name, sheet.get_region(cell.region).save_png_to_buffer())
 
 	for tiles: TileSet in [preload("res://art/props/scenery.tres"), preload("res://art/tiles/terrain.tres")]:
 		var atlas: TileSetAtlasSource = tiles.get_source(0)

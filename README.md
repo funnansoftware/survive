@@ -16,7 +16,7 @@ The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape
 
 Open [the editable example](examples/field_sample.tscn) in Godot and press F6. The [field art guide](examples/README.md) covers the traveller's eight animations, paintable scenery and terrain connections. The player and reflection share the same SpriteFrames resource. The original field keeps its full-resolution background and interaction masks.
 
-To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, sheets and individual PNGs, run these commands from the project root.
+To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, one animated character sheet and reusable scenery and terrain tiles, run these commands from the project root.
 
 ```sh
 godot --headless --path . --import

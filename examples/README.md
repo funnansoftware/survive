@@ -2,13 +2,13 @@
 
 Open `Godot/project.godot` from the field kit in Godot 4.7.2 and run it with F5. In the Survive repository, open `examples/field_sample.tscn` and use F6. The sample is an editable map with a breathing, blinking traveller. It has no dependency on the game's scripts.
 
-The kit's `Individual` folder has one transparent PNG per pose, prop and terrain tile. The three full sheets live under `Godot/art`. To use the editor resources in another project, copy the three subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
+The traveller's animations share a single sheet, `Godot/art/actors/traveller.png`. The kit also includes two full atlases under `Godot/art` and separate PNGs for static props and terrain in `Individual`. To use the editor resources in another project, copy the three subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
 
 ## Traveller
 
 Assign `art/actors/traveller.tres` to an AnimatedSprite2D. Keep it centered and set Offset to (0, −18) to put the origin between the boots. Play `idle_front`, `walk_right` or another named clip. A full stride covers 32 pixels.
 
-The sheet uses 40 × 36 cells. From top to bottom the rows face front, right, back and left. Each row contains four idle poses followed by eight walking frames. SpriteFrames repeats idle poses to time the breaths and blink. The individual files follow first appearance within each clip.
+The sheet uses 40 × 36 cells. From top to bottom the rows face front, right, back and left. Each row contains four idle poses followed by eight walking frames. SpriteFrames repeats idle poses to time the breaths and blink.
 
 ## Terrain
 
