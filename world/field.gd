@@ -36,7 +36,7 @@ func _ready() -> void:
 	reflection.position = player.position
 	$Scenery.shadow(player, Vector2.ZERO, 12, 4)
 	player.add_child(hero)
-	controls.mute_changed.connect($Audio.set_muted)
+	hud.settings.levels_changed.connect($Audio.set_levels)
 	controls.interact_requested.connect(gathering.interact)
 	gathering.setup($Actors, $Scenery, $Audio, size)
 	hud.setup(gathering, controls)

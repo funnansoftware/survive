@@ -8,7 +8,11 @@ The first playable scene is an exploration prototype. Walk east from the crossro
 
 - Drag anywhere on the screen with a finger or mouse. Release to stop.
 - Use WASD, arrow keys, a controller’s left stick or D-pad.
-- Tap the speaker or press M to toggle ambience and footsteps.
+- Tap the gear at the top right for settings or the backpack at the bottom right for inventory.
+
+**Master**, **Rain** and **Sound effects** each start at 50%. Master scales both channels. Sound effects include footsteps, splashes, gathering and repairs. Set Master to 0% to silence the game or press M to toggle mute.
+
+On touchscreens, choose **Left** under **Handedness** to move the gear and backpack to the left and the joystick and task to the right. Choose **Right** to restore the default layout. Volume levels and handedness are saved on the device.
 
 Look for the open, olive-colored trees beside the fences. Fallen leaves collect around their roots and trail onto the road. The trees fade just around the traveller when you pass behind them.
 
@@ -18,7 +22,7 @@ The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape
 
 A gold arrow marks the nearest item in reach. Tap anywhere in the field to gather it, even with a second finger while steering. Dragging and releasing only moves the traveller.
 
-Pick up the stick by your boots, then follow the road west for more. Gather cattails along the banks. Take **three sticks and two cattails** to the gap in the fence by the west sign. Stand just above or below the gap and use the same action to mend it. The repair uses those supplies and closes the gap. Tap the task in the upper left for a hint.
+Pick up the stick by your boots, then follow the road west for more. Gather cattails along the banks. Take **three sticks and two cattails** to the gap in the fence by the west sign. Stand just above or below the gap and use the same action to mend it. The repair uses those supplies and closes the gap. Tap the task for a hint.
 
 The pack holds eight stacks of up to four items each. You can also collect stones, mushrooms and berries. Put down a stack to free a slot and pick it up again later. The icon and quantity rise and fade at the pickup location. Restarting the game resets the pack, the field and the fence.
 
@@ -32,6 +36,9 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 | Put down a stack | Tap Put down | Q | X |
 | Change palette | Tap a color at the bottom of the pack | C | Left or right shoulder |
 | Close the pack | Tap × or outside the pack, or use Android Back | Esc, I or Tab | B or Y |
+| Open settings | Tap the gear | Esc | Start |
+| Adjust volume | Tap or drag a slider | Up/down to select, left/right to adjust | D-pad |
+| Close settings | Tap × or outside the panel, or use Android Back | Esc | B or Start |
 
 ## Reusable field art
 
@@ -51,6 +58,7 @@ godot --headless --path . --script tools/art/traveller.gd
 godot --headless --path . --script tools/art/props.gd
 godot --headless --path . --script tools/art/frames.gd
 godot --headless --path . --script tools/art/vines.gd
+godot --headless --path . --script tools/art/settings_icons.gd
 python3 tools/art/forage.py
 python3 tools/art/terrain.py
 ```

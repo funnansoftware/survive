@@ -22,6 +22,7 @@ func _run() -> void:
 	await physics_frame
 	_check_art(field)
 	_check_grove(field)
+	await _test_settings(field)
 	var spawn: Vector2 = field.player.position
 	var start_camera: Vector2 = field.camera.position
 	check(not field.rain.is_wet(spawn), "Spawn on the dry path.")
@@ -172,6 +173,7 @@ func _check_brushing(field, clump, anchor: Vector2, bank: Vector2) -> void:
 func _check_art(field) -> void:
 	var hud = field.hud
 	check(hud.ICONS.get_size() == Vector2(112, 16), "Seven native 16px HUD icons.")
+	check(hud.SETTINGS_ICONS.get_size() == Vector2(72, 24), "One 24px gear and three 16px audio icons.")
 	check(hud.FRAMES.get_size() == Vector2(32 * hud.Frame.size(), 32 * hud.THEMES.size()),
 		"Five palettes with one tile per UI frame.")
 	check(hud.VINES.get_size() == Vector2(384, hud.VINE_ROW * hud.THEMES.size()),
@@ -306,6 +308,66 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
+func _test_settings(field) -> void:
+	var hud = field.hud
+	var controls = field.controls
+	var audio = field.get_node("Audio")
+	var center: Vector2 = field.get_viewport_rect().get_center()
+	var spawn: Vector2 = field.player.position
+	var was_touch: bool = controls.touch_device
+	controls.touch_device = true
+	check(not hud.settings.left_handed and controls.stick_home().x < center.x
+		and hud._bag_button().position.x > center.x and hud._bag_button().position.y > center.y
+		and hud._settings_button().position.x > center.x and hud._settings_button().end.y < center.y,
+		"Start with the stick on the left, settings above the pack on the right.")
+	check(hud.settings.levels == [50, 50, 50], "All volume sliders start at 50%.")
+
+	_pad(field, JOY_BUTTON_START)
+	_pad(field, JOY_BUTTON_DPAD_RIGHT)
+	check(hud.settings_open and audio._master == 55, "Start opens settings and the D-pad adjusts volume.")
+	_pad(field, JOY_BUTTON_DPAD_LEFT)
+	_pad(field, JOY_BUTTON_B)
+	check(not hud.open and audio._master == 50, "B closes settings.")
+
+	_tap(field, hud._settings_button().get_center())
+	check(hud.open and hud.settings_open and not quit_on_go_back, "The gear opens settings and captures Back.")
+	var rain: Rect2 = hud._slider(1)
+	var edge := Vector2(rain.size.x * 0.5 + 8, 0)
+	_touch(field, 1, rain.get_center(), true)
+	_drag(field, 1, rain.get_center() - edge)
+	check(audio._rain_level == 0, "Dragging past the start silences rain immediately.")
+	_tap(field, hud._hand_button(true).get_center())
+	_touch(field, 1, rain.get_center(), false, true)
+	check(audio._rain_level == 0 and not hud.left_handed, "Ignore other fingers and canceled touch positions.")
+	_touch(field, 1, rain.get_center(), true)
+	_touch(field, 1, rain.get_center() + edge, false)
+	var effects: Rect2 = hud._slider(2)
+	_tap(field, effects.get_center() - Vector2(effects.size.x / 4, 0))
+	check(hud.settings.levels == [50, 100, 25] and audio._rain_level == 100
+		and audio._effects_level == 25, "Adjust rain and sound effects independently.")
+	Input.action_press("east")
+	await _frames(2)
+	Input.action_release("east")
+	check(field.player.position == spawn and not field.gathering.busy and controls.finger == controls.FREE,
+		"Adjusting volume must not steer or gather the stick at spawn.")
+	_tap(field, rain.get_center())
+	_tap(field, effects.get_center())
+	_tap(field, hud._hand_button(true).get_center())
+	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(not hud.open and hud.settings.left_handed and controls.stick_home().x > center.x
+		and hud._bag_button().end.x < center.x and hud._settings_button().end.x < center.x
+		and hud._goal_rect().position.x > center.x, "Back keeps the mirrored touch layout.")
+	_tap(field, hud._bag_button().get_center())
+	check(hud.open and not hud.settings_open, "The mirrored backpack opens the pack.")
+	_pad(field, JOY_BUTTON_B)
+	_tap(field, hud._settings_button().get_center())
+	_tap(field, hud._hand_button(false).get_center())
+	_pad(field, JOY_BUTTON_B)
+	check(not hud.settings.left_handed and hud.settings.levels == [50, 50, 50] and not hud.open,
+		"Restore right-handed controls and the three midpoint values.")
+	controls.touch_device = was_touch
+
+
 func _test_gathering(field) -> void:
 	var action = field.gathering
 	var pack: Pack = action.pack
@@ -323,16 +385,14 @@ func _test_gathering(field) -> void:
 	await _frames(2)
 	var spawn: Vector2 = field.player.position
 	var controls = field.controls
-	_tap(field, hud.GOAL.get_center())
-	_tap(field, controls._speaker())
-	check(controls.muted and not action.busy, "Task and speaker taps stay in the HUD.")
-	_tap(field, controls._speaker())
+	_tap(field, hud._goal_rect().get_center())
+	check(hud._seconds > 0 and not action.busy, "Tapping the task shows a hint without gathering.")
 	_tap(field, hud._bag_button().get_center())
 	_tap(field, Vector2(5, 120))
 	check(not hud.open and not action.busy, "Closing the pack cannot collect an item.")
 
-	# The old button area must behave like the rest of the field.
-	var corner: Vector2 = field.get_viewport_rect().size - Vector2(60, 45)
+	# The field beside the backpack remains available for steering.
+	var corner: Vector2 = hud._bag_button().get_center() - Vector2(56, 0)
 	_touch(field, 1, corner, true)
 	check(not action.busy, "A press can still become a drag.")
 	_drag(field, 1, corner + Vector2.LEFT * 20)

@@ -19,11 +19,16 @@ const PICKUPS := [
 	preload("res://audio/cattail.wav"),
 ]
 const REPAIR := preload("res://audio/repair.wav")
+const DEFAULT_LEVEL := preload("res://world/settings.gd").DEFAULT_LEVEL
 
 var _rain: AudioStreamPlayer
 var _action: AudioStreamPlayer
 var _steps: Array[AudioStreamPlayer] = []
 var _muted := false
+var _master := DEFAULT_LEVEL
+var _rain_level := DEFAULT_LEVEL
+var _effects_level := DEFAULT_LEVEL
+var _effects_gain := 0.0
 var _next_voice := 0
 var _variation := 0
 var _random := RandomNumberGenerator.new()
@@ -36,8 +41,6 @@ func _ready() -> void:
 	_rain = AudioStreamPlayer.new()
 	add_child(_rain)
 	_rain.stream = RAIN
-	if not _muted:
-		_rain.play()
 	# A lingering splash can overlap a pickup without cutting it off.
 	_action = AudioStreamPlayer.new()
 	add_child(_action)
@@ -46,10 +49,41 @@ func _ready() -> void:
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
 		_steps.append(voice)
+	# Let the field load its saved levels before starting the rain loop.
+	_apply_levels.call_deferred()
+
+
+func set_levels(master: int, rain: int, effects: int) -> void:
+	_master = clampi(master, 0, 100)
+	_rain_level = clampi(rain, 0, 100)
+	_effects_level = clampi(effects, 0, 100)
+	_apply_levels()
+
+
+func set_muted(value: bool) -> void:
+	if _muted != value:
+		_muted = value
+		_apply_levels()
+
+
+func _apply_levels() -> void:
+	if not _rain:
+		return
+	var master := 0.0 if _muted else _master / 100.0
+	_rain.volume_linear = master * _rain_level / 100.0
+	if master == 0.0 or _rain_level == 0:
+		_rain.stop()
+	elif not _rain.playing:
+		_rain.play()
+	_effects_gain = master * _effects_level / 100.0
+	for voice: AudioStreamPlayer in _steps + [_action]:
+		voice.volume_linear = _effects_gain
+		if _effects_gain == 0.0:
+			voice.stop()
 
 
 func step(wet: bool, soft := false) -> void:
-	if _muted or _steps.is_empty():
+	if _effects_gain == 0.0:
 		return
 	var clips := SPLASH if wet else MUD
 	_variation = (_variation + _random.randi_range(1, clips.size() - 1)) % clips.size()
@@ -61,29 +95,14 @@ func step(wet: bool, soft := false) -> void:
 
 
 func collect(item: int) -> void:
-	if _muted or not _action or item < 0 or item >= PICKUPS.size():
+	if _effects_gain == 0.0 or item < 0 or item >= PICKUPS.size():
 		return
 	_action.stream = PICKUPS[item]
 	_action.play()
 
 
 func repair() -> void:
-	if _muted or not _action:
+	if _effects_gain == 0.0:
 		return
 	_action.stream = REPAIR
 	_action.play()
-
-
-func set_muted(value: bool) -> void:
-	if _muted == value:
-		return
-	_muted = value
-	if not _rain:
-		return
-	if value:
-		_rain.stop()
-		_action.stop()
-		for voice in _steps:
-			voice.stop()
-	else:
-		_rain.play()

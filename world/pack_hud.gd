@@ -13,7 +13,11 @@ const ACTION_VINES := Rect2(244, 56, 105, 50)
 const BAG_VINES := Rect2(244, 108, 47, 47)
 const LEFT_VINES := Rect2(292, 108, 32, 42)
 const RIGHT_VINES := Rect2(324, 108, 32, 42)
-const PREFERENCES := "user://palette.cfg"
+const Settings := preload("res://world/settings.gd")
+const SETTINGS_ICONS := preload("res://art/ui/settings.png")
+const VOLUME_LABELS := ["Master", "Rain", "Sound effects"]
+const FREE := -1
+const MOUSE := -2
 const RISE := 38.0
 const LIFETIME := 1.08
 const PAPER := Color("fff3cc")
@@ -39,6 +43,7 @@ const PANEL := Vector2(216, 236)
 const GOAL := Rect2(8, 8, 110, 39)
 
 enum Device { TOUCH, KEYS, PAD }
+enum Menu { NONE, PACK, SETTINGS }
 enum Frame { PANEL, BUTTON, POCKET, SELECTED, CLOSE }
 
 class Pickup:
@@ -60,7 +65,17 @@ class Pickup:
 		point.x = clampf(point.x, 18, width - 18)
 		return point.round()
 
-var open := false
+var settings := Settings.new()
+var _menu := Menu.NONE
+var _settings_row := 0
+var _pointer := FREE
+var open: bool:
+	get: return _menu != Menu.NONE
+var settings_open: bool:
+	get: return _menu == Menu.SETTINGS
+var left_handed: bool:
+	get: return _controls.touch_device and settings.left_handed
+
 var selected := 0
 var theme_index := 0
 var _colors: Dictionary = PALETTES[0]
@@ -84,16 +99,15 @@ func setup(gathering: Gathering, controls) -> void:
 		frame.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 		frame.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 		_frames.append(frame)
-	var prefs := ConfigFile.new()
-	if DisplayServer.get_name() != "headless" and prefs.load(PREFERENCES) == OK:
-		theme_index = maxi(0, THEMES.find(prefs.get_value("ui", "palette", "")))
-	_apply_theme(theme_index)
+	settings.load_preferences()
+	_apply_theme(maxi(0, THEMES.find(settings.palette)))
 	_field = gathering
 	_controls = controls
 	_device = Device.TOUCH if controls.touch_device else Device.KEYS
 	gathering.notice.connect(_notify)
 	gathering.collected.connect(_collected)
 	gathering.pack.changed.connect(queue_redraw)
+	get_viewport().size_changed.connect(_finish_slider)
 	get_viewport().size_changed.connect(queue_redraw)
 	queue_redraw()
 
@@ -110,11 +124,8 @@ func _choose_theme(index: int) -> void:
 	if theme_index == index:
 		return
 	_apply_theme(index)
-	if DisplayServer.get_name() != "headless":
-		var prefs := ConfigFile.new()
-		prefs.set_value("ui", "palette", THEMES[index])
-		if prefs.save(PREFERENCES) != OK:
-			push_warning("Could not save the UI palette.")
+	settings.palette = THEMES[index]
+	settings.save()
 
 
 func _notify(message: String, icon: int) -> void:
@@ -129,8 +140,8 @@ func _collected(item: int, amount: int, feet: Vector2) -> void:
 	# Anchor each reward where it was picked up. Near the north edge let
 	# it rise from below the boots so it clears the top row of controls.
 	var screen := _field.get_global_transform_with_canvas() * feet
-	var under_controls := (not _field.repaired and screen.x < GOAL.end.x + 18) or (
-		screen.x > _bag_button().position.x - 18)
+	var x := get_viewport_rect().size.x - screen.x if left_handed else screen.x
+	var under_controls := (not _field.repaired and x < GOAL.end.x + 18) or x > get_viewport_rect().size.x - 64
 	var headroom := 44 + RISE + 10 + (GOAL.end.y if under_controls else 0.0)
 	var offset := -44 if screen.y >= headroom else 54
 	_pickups.append(Pickup.new(item, amount, feet + Vector2(0, offset)))
@@ -150,8 +161,23 @@ func _process(delta: float) -> void:
 			queue_redraw()
 
 
+func _goal_rect() -> Rect2:
+	if left_handed:
+		return Rect2(Vector2(get_viewport_rect().size.x - GOAL.end.x, GOAL.position.y), GOAL.size)
+	return GOAL
+
+
+func _corner_button(y: float) -> Rect2:
+	var x := 28.0 if left_handed else get_viewport_rect().size.x - 28
+	return Rect2(x - 21, y - 21, 42, 42)
+
+
+func _settings_button() -> Rect2:
+	return _corner_button(28)
+
+
 func _bag_button() -> Rect2:
-	return Rect2(get_viewport_rect().size.x - 79, 6, 35, 35)
+	return _corner_button(get_viewport_rect().size.y - 32)
 
 
 func _panel() -> Rect2:
@@ -170,17 +196,19 @@ func _swatch(index: int) -> Rect2:
 	return Rect2(_panel().position + Vector2(64 + index * 28, 198), Vector2(28, 28))
 
 
-func toggle() -> void:
+func toggle(menu := Menu.PACK) -> void:
 	if _field.busy:
 		return
-	open = not open
+	_finish_slider()
+	_menu = Menu.NONE if open else menu
+	_settings_row = 0
 	if open:
 		_back_quits = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false if open else _back_quits
 	_controls._release()
 	_seconds = 0
 	_pickups.clear()
-	if open and not _field.pack.slots[selected]:
+	if _menu == Menu.PACK and not _field.pack.slots[selected]:
 		for i in Pack.CAPACITY:
 			if _field.pack.slots[i]:
 				selected = i
@@ -189,7 +217,9 @@ func toggle() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and open:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_PAUSED:
+		_finish_slider()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and open:
 		toggle()
 	elif what == NOTIFICATION_EXIT_TREE and open:
 		get_tree().quit_on_go_back = _back_quits
@@ -201,10 +231,14 @@ func _drop() -> void:
 		_field.drop(selected)
 
 
+func _dismiss_at(point: Vector2) -> bool:
+	var panel := _panel()
+	return not panel.has_point(point) or Rect2(panel.position + Vector2(179, 1), Vector2(36, 36)).has_point(point)
+
+
 func _tap(point: Vector2) -> bool:
 	if open:
-		var panel := _panel()
-		if not panel.has_point(point) or Rect2(panel.position + Vector2(181, 2), Vector2(34, 34)).has_point(point):
+		if _dismiss_at(point):
 			toggle()
 		elif _drop_button().has_point(point):
 			_drop()
@@ -219,9 +253,11 @@ func _tap(point: Vector2) -> bool:
 					queue_redraw()
 					break
 		return true
-	if _bag_button().grow(2).has_point(point):
+	if _settings_button().grow(2).has_point(point):
+		toggle(Menu.SETTINGS)
+	elif _bag_button().grow(2).has_point(point):
 		toggle()
-	elif not _field.repaired and GOAL.has_point(point):
+	elif not _field.repaired and _goal_rect().has_point(point):
 		if _field.pack.has_materials(Pack.REPAIR):
 			_notify("Mend the gap by the west sign", Gathering.HAMMER)
 		elif _field.pack.count(Pack.Item.STICK) < Pack.REPAIR[Pack.Item.STICK]:
@@ -231,6 +267,89 @@ func _tap(point: Vector2) -> bool:
 	else:
 		return false
 	return true
+
+
+func _slider(index: int) -> Rect2:
+	return Rect2(_panel().position + Vector2(22, 61 + 43 * index), Vector2(172, 8))
+
+
+func _hand_button(left: bool) -> Rect2:
+	return Rect2(_panel().position + Vector2(15 if left else 111, 192), Vector2(90, 30))
+
+
+func _choose_hand(left: bool) -> void:
+	settings.left_handed = left
+	settings.save()
+	_controls.queue_redraw()
+	queue_redraw()
+
+
+func _set_slider(x: float) -> void:
+	var track := _slider(_settings_row)
+	settings.set_level(_settings_row, roundi(100.0 * (x - track.position.x) / track.size.x))
+	queue_redraw()
+
+
+func _finish_slider() -> void:
+	if _pointer != FREE:
+		_pointer = FREE
+		settings.save()
+		queue_redraw()
+
+
+func _drag_slider(event: InputEvent) -> void:
+	# Capture just the pointer that started the gesture, even outside the panel.
+	if event is InputEventScreenDrag and event.index == _pointer:
+		_set_slider(event.position.x)
+	elif event is InputEventScreenTouch and event.index == _pointer:
+		if not event.pressed or event.canceled:
+			if not event.canceled:
+				_set_slider(event.position.x)
+			_finish_slider()
+	elif _pointer == MOUSE and event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
+		if event is InputEventMouseMotion:
+			_set_slider(event.position.x)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and (not event.pressed or event.canceled):
+			if not event.canceled:
+				_set_slider(event.position.x)
+			_finish_slider()
+
+
+func _settings_input(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
+	if key == KEY_ESCAPE or pad in [JOY_BUTTON_START, JOY_BUTTON_B]:
+		toggle()
+	elif _pointer != FREE:
+		_drag_slider(event)
+	elif tapped:
+		var point: Vector2 = event.position
+		if _dismiss_at(point):
+			toggle()
+			return
+		for i in settings.levels.size():
+			if _slider(i).grow(12).has_point(point):
+				_settings_row = i
+				_pointer = event.index if event is InputEventScreenTouch else MOUSE
+				_set_slider(point.x)
+				return
+		if _controls.touch_device:
+			for left: bool in [true, false]:
+				if _hand_button(left).grow(2).has_point(point):
+					_settings_row = settings.levels.size()
+					_choose_hand(left)
+					return
+	elif key in [KEY_UP, KEY_W, KEY_DOWN, KEY_S] or pad in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		var up := key in [KEY_UP, KEY_W] or pad == JOY_BUTTON_DPAD_UP
+		var count := settings.levels.size() + int(_controls.touch_device)
+		_settings_row = posmod(_settings_row + (-1 if up else 1), count)
+		queue_redraw()
+	elif key in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		var left := key in [KEY_LEFT, KEY_A] or pad == JOY_BUTTON_DPAD_LEFT
+		if _settings_row < settings.levels.size():
+			settings.set_level(_settings_row, settings.levels[_settings_row] + (-5 if left else 5))
+			settings.save()
+			queue_redraw()
+		else:
+			_choose_hand(left)
 
 
 func handle(event: InputEvent) -> bool:
@@ -243,7 +362,7 @@ func handle(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch and event.pressed and not event.canceled:
 		device = Device.TOUCH
 		tapped = true
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not event.canceled and event.device != InputEvent.DEVICE_ID_EMULATION:
 		device = Device.KEYS
 		tapped = true
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -257,8 +376,18 @@ func handle(event: InputEvent) -> bool:
 	if device != _device:
 		_device = device
 		queue_redraw()
+	if key == KEY_M and _pointer == FREE:
+		settings.toggle_mute()
+		queue_redraw()
+		return true
+	if settings_open:
+		_settings_input(event, key, pad, tapped)
+		return true
 	if tapped:
 		return _tap(event.position)
+	if not open and (key == KEY_ESCAPE or pad == JOY_BUTTON_START):
+		toggle(Menu.SETTINGS)
+		return true
 	if key == KEY_C or pad in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 		var step := -1 if pad == JOY_BUTTON_LEFT_SHOULDER else 1
 		_choose_theme(posmod(theme_index + step, THEMES.size()))
@@ -338,21 +467,14 @@ func _draw() -> void:
 	if not _field:
 		return
 	if open:
-		_draw_pack()
+		_draw_menu()
 		return
 	if not _pickups.is_empty():
 		_draw_pickups()
 	if not _field.repaired:
 		_draw_goal()
-	var bag := _bag_button().grow(-2)
-	_box(bag)
-	_vines(bag, BAG_VINES)
-	_image(BAG, bag.get_center())
-	var shortcut := _hint("I", "Y")
-	if shortcut:
-		var keycap := Rect2(bag.end - Vector2(9, 9), Vector2(14, 14))
-		_box(keycap, Frame.POCKET)
-		_center(keycap, shortcut, _colors.accent)
+	_draw_corner(_settings_button(), true)
+	_draw_corner(_bag_button(), false)
 	if _seconds > 0:
 		var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 36
 		var r := Rect2(floorf((get_viewport_rect().size.x - width) / 2), 62, width, 26)
@@ -365,9 +487,10 @@ func _draw() -> void:
 
 func _draw_goal() -> void:
 	var ready := _field.pack.has_materials(Pack.REPAIR)
-	_box(GOAL)
-	_vines(GOAL, GOAL_VINES)
-	var p := GOAL.position
+	var goal := _goal_rect()
+	_box(goal)
+	_vines(goal, GOAL_VINES)
+	var p := goal.position
 	_image(Gathering.HAMMER, p + Vector2(14, 12), true)
 	_panel_text(p + Vector2(25, 7), "Mend west fence", _colors.ready if ready else _colors.heading)
 	var x := 17
@@ -380,18 +503,110 @@ func _draw_goal() -> void:
 		x += 49
 
 
-func _draw_pack() -> void:
+func _gear(center: Vector2) -> void:
+	draw_texture_rect_region(SETTINGS_ICONS, Rect2(center - Vector2(12, 12), Vector2(24, 24)),
+		Rect2(0, 0, 24, 24))
+
+
+func _draw_corner(hit: Rect2, gear: bool) -> void:
+	var face := Rect2(hit.get_center() - Vector2(15, 15), Vector2(31, 31))
+	_box(face)
+	_vines(face, BAG_VINES)
+	if gear:
+		_gear(hit.get_center())
+	else:
+		_image(BAG, hit.get_center())
+	var shortcut := _hint("Esc", "Start") if gear else _hint("I", "Y")
+	if shortcut:
+		var width := maxi(14, int(FONT.get_string_size(shortcut, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x) + 6)
+		var keycap := Rect2(face.end - Vector2(width - 5, 9), Vector2(width, 14))
+		_box(keycap, Frame.POCKET)
+		_center(keycap, shortcut, _colors.accent)
+
+
+func _draw_menu() -> void:
 	draw_rect(get_viewport_rect(), Color("0a1019a6"))
 	var panel := _panel()
 	var p := panel.position
 	_box(panel)
 	_vines(panel, PACK_VINES)
+	_box(Rect2(p + Vector2(184, 8), Vector2(22, 21)), Frame.CLOSE)
+	_center(Rect2(p + Vector2(184, 8), Vector2(22, 21)), "B" if _device == Device.PAD else "X")
+	if settings_open:
+		_draw_settings(p)
+	else:
+		_draw_pack(p)
+
+
+func _draw_settings(p: Vector2) -> void:
+	_gear(p + Vector2(22, 18))
+	_panel_text(p + Vector2(40, 13), "Settings", _colors.heading)
+	for y in [35, 166]:
+		draw_rect(Rect2(p + Vector2(15, y), Vector2(186, 1)), _colors.line)
+	for i in settings.levels.size():
+		_draw_slider(i)
+	if _controls.touch_device:
+		var selected := _settings_row == settings.levels.size() and _device != Device.TOUCH
+		_panel_text(p + Vector2(16, 175), "Handedness", _colors.heading if selected else _colors.body)
+		for left: bool in [true, false]:
+			var r := _hand_button(left)
+			var chosen := left_handed == left
+			_box(r, Frame.SELECTED if chosen else Frame.BUTTON)
+			_center(r, "Left" if left else "Right", _colors.accent if chosen else PAPER)
+			if chosen:
+				var check := r.position + Vector2(10, 15)
+				for j in 8:
+					var pixel := check + Vector2(j, 2 - absi(j - 2))
+					draw_rect(Rect2(pixel + Vector2.DOWN, Vector2(1, 2)), INK)
+					draw_rect(Rect2(pixel, Vector2(1, 2)), _colors.accent)
+	else:
+		var pad := _device == Device.PAD
+		_panel_text(p + Vector2(16, 179), "D-pad" if pad else "Arrow keys", _colors.heading)
+		_panel_text(p + Vector2(95, 179), "Adjust volume", _colors.body)
+		_panel_text(p + Vector2(16, 204), "B" if pad else "Esc", _colors.heading)
+		_panel_text(p + Vector2(95, 204), "Close settings", _colors.body)
+
+
+func _draw_slider(index: int) -> void:
+	var track := _slider(index)
+	var amount := settings.levels[index]
+	var focus := index == _settings_row and (_pointer != FREE or _device != Device.TOUCH)
+	var label := track.position + Vector2(15, -18)
+	var icon := Rect2(track.position + Vector2(-6, -21), Vector2(16, 16))
+	draw_texture_rect_region(SETTINGS_ICONS, icon, Rect2(24 + 16 * index, 0, 16, 16))
+	_panel_text(label, VOLUME_LABELS[index], _colors.heading if focus else _colors.body)
+	var value := "%d%%" % amount
+	var width := FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	_panel_text(Vector2(track.end.x + 5 - width, label.y), value, _colors.heading)
+	# Dark inset and a stepped, brass-edged handle at the exact touch position.
+	var slot := track.grow_individual(5, 1, 5, 1)
+	draw_rect(slot, _colors.line)
+	draw_rect(slot.grow(-1), INK)
+	var filled := roundi(track.size.x * amount / 100.0)
+	var fill := Rect2(track.position + Vector2(0, 2), Vector2(filled, 4))
+	draw_rect(fill, _colors.accent.darkened(0.32))
+	draw_rect(Rect2(fill.position, Vector2(filled, 2)), _colors.accent)
+	for i in range(1, 4):
+		draw_rect(Rect2(track.position + Vector2(i * 43, 6), Vector2(1, 2)), _colors.muted)
+	var center := track.position + Vector2(filled, 4)
+	for x in range(-7, 8):
+		var h := 8 - absi(x)
+		draw_rect(Rect2(center + Vector2(x, -h), Vector2(1, 2 * h)), INK)
+		if h > 1:
+			draw_rect(Rect2(center + Vector2(x, 1 - h), Vector2(1, 2 * h - 2)), _colors.accent)
+		if h > 3:
+			draw_rect(Rect2(center + Vector2(x, 3 - h), Vector2(1, 2 * h - 6)), _colors.sample)
+	draw_rect(Rect2(center - Vector2(2, 2), Vector2(3, 2)), PAPER if focus else _colors.accent)
+	if focus:
+		for x in 4:
+			draw_rect(Rect2(track.position + Vector2(-12 + x, x), Vector2(1, 8 - 2 * x)), _colors.heading)
+
+
+func _draw_pack(p: Vector2) -> void:
 	_image(BAG, p + Vector2(21, 18))
 	_panel_text(p + Vector2(39, 13), "Field pack", _colors.heading)
 	var filled := Pack.CAPACITY - _field.pack.slots.count(null)
 	_panel_text(p + Vector2(128, 13), "%d / %d" % [filled, Pack.CAPACITY], _colors.muted)
-	_box(Rect2(p + Vector2(184, 8), Vector2(22, 21)), Frame.CLOSE)
-	_center(Rect2(p + Vector2(184, 8), Vector2(22, 21)), "B" if _device == Device.PAD else "X")
 	for i in Pack.CAPACITY:
 		var r := _slot(i)
 		var slot := _field.pack.slots[i]

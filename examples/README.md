@@ -20,6 +20,8 @@ The cells in `art/forage/items.png` are 24 × 24 pixels. From left to right the 
 
 Use `art/ui/supplies.png` for the small icons. The seven 16 × 16 cells follow the same order as the pack icons. Each has its own outline and shading at this size. Draw both sets at native size on whole pixels.
 
+The top row of `art/ui/settings.png` starts with a 24 × 24 gear followed by three 16 × 16 icons for master volume, rain and sound effects. Each icon is also available in `Individual/ui`.
+
 The five rows of `art/ui/frames.png` and `art/ui/vines.png` are Briar, Dusk, Ember, Birch and Field. Choose a matching row from each sheet. The five 32 × 32 frame tiles in each row are the panel, button, pocket, selected pocket and close button. Use each as a nine-patch with 6-pixel margins and **Tile** on both axes. Keep `field.fnt` and `field.png` together and draw the font at size 11. Use dark panel text for Birch and light text on all buttons and pockets.
 
 Each row of vines is 264 pixels high. Center the transparent overlays on their panels at native size. Separate PNGs for each theme are in `Individual/ui`.
@@ -29,7 +31,7 @@ Each row of vines is 264 pixels high. Center the transparent overlays on their p
 | Pack | 0, 0 | 244 × 264 | 216 × 236 |
 | Task | 244, 0 | 126 × 55 | 110 × 39 |
 | Action | 244, 56 | 105 × 50 | 89 × 34 |
-| Backpack | 244, 108 | 47 × 47 | 31 × 31 |
+| Backpack and gear | 244, 108 | 47 × 47 | 31 × 31 |
 | Notice ends | 292, 108 and 324, 108 | 32 × 42 each | First and last 16 × 26 of the notice |
 
 ## Terrain

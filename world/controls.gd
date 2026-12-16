@@ -1,6 +1,5 @@
 extends Node2D
 ## A floating stick under the first finger, also usable with a mouse.
-signal mute_changed(muted: bool)
 signal interact_requested
 
 const RADIUS := 30.0
@@ -12,7 +11,6 @@ const FREE := -1
 var finger := FREE
 var origin := Vector2.ZERO
 var stick := Vector2.ZERO
-var muted := false
 var touch_device := false
 # The steering finger can stay down while another finger taps.
 var _tap_id := FREE
@@ -21,7 +19,7 @@ var _tap_deadline := 0
 
 
 func _ready() -> void:
-	touch_device = DisplayServer.is_touchscreen_available()
+	touch_device = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	get_viewport().size_changed.connect(queue_redraw)
 	# Keep gameplay bindings independent of GUI navigation.
 	_bind("west", KEY_A, KEY_LEFT, JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1.0)
@@ -53,24 +51,22 @@ func movement() -> Vector2:
 	return Input.get_vector("west", "east", "north", "south")
 
 
-func _speaker() -> Vector2:
-	return Vector2(get_viewport_rect().size.x - 21, 19)
-
-
-func _toggle() -> void:
-	muted = not muted
-	mute_changed.emit(muted)
-	queue_redraw()
+func stick_home() -> Vector2:
+	var view := get_viewport_rect().size
+	return Vector2(view.x - 54 if hud.left_handed else 54, view.y - 53)
 
 
 func _input(event: InputEvent) -> void:
+	# A browser may report touch support only after the first touch.
+	if event is InputEventScreenTouch and not touch_device and event.device != InputEvent.DEVICE_ID_EMULATION:
+		touch_device = true
+		queue_redraw()
+		hud.queue_redraw()
 	if hud.handle(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_M:
-			_toggle()
-		elif event.keycode in [KEY_E, KEY_SPACE]:
+		if event.keycode in [KEY_E, KEY_SPACE]:
 			interact_requested.emit()
 			get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
@@ -95,9 +91,6 @@ func _contact(id: int, point: Vector2, pressed: bool, canceled := false) -> void
 		if tapped:
 			interact_requested.emit()
 			get_viewport().set_input_as_handled()
-		return
-	if point.distance_to(_speaker()) < 17:
-		_toggle()
 		return
 	_tap_id = id
 	_tap_start = point
@@ -137,27 +130,10 @@ func _release(id := FREE) -> void:
 
 
 func _draw() -> void:
-	var p := _speaker()
-	var ink := Color("f2efd4cb")
-	draw_circle(p, 11, Color("10202175"))
-	draw_rect(Rect2(p + Vector2(-5, -2), Vector2(3, 5)), ink)
-	for i in 3:
-		draw_rect(Rect2(p + Vector2(-3+i, -2-i), Vector2(1, 5+2*i)), ink)
-	if muted:
-		for i in range(-2, 3):
-			draw_rect(Rect2(p + Vector2(4 + i, i), Vector2.ONE), ink)
-			draw_rect(Rect2(p + Vector2(4 + i, -i), Vector2.ONE), ink)
-	else:
-		draw_rect(Rect2(p + Vector2(3, -1), Vector2(1, 3)), ink)
-		draw_rect(Rect2(p + Vector2(6, -2), Vector2(1, 5)), ink)
-		for side in [-1, 1]:
-			draw_rect(Rect2(p + Vector2(2, 2 * side), Vector2.ONE), ink)
-			draw_rect(Rect2(p + Vector2(5, 3 * side), Vector2.ONE), ink)
-			draw_rect(Rect2(p + Vector2(4, 4 * side), Vector2.ONE), ink)
 	# Keep the stick in its resting place until a drag actually starts.
 	var steering := finger != FREE and finger != _tap_id
 	if touch_device or steering:
-		var center := origin.round() if steering else Vector2(54, get_viewport_rect().size.y - 53)
+		var center := origin.round() if steering else stick_home()
 		var strength := 1.0 if steering else 0.48
 		draw_circle(center, RADIUS, Color(0.04, 0.09, 0.1, 0.32 * strength))
 		draw_arc(center, RADIUS, 0, TAU, 48, Color(1, 1, 0.95, 0.48 * strength))
