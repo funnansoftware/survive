@@ -27,6 +27,24 @@ const LIFETIME := 1.08
 const PAPER := Color("fff3cc")
 const GOLD := Color("ffd47c")
 const INK := Color("14191f")
+const EYE := [
+	"........xxxxxxxx........",
+	"......xxqgggggggxx......",
+	"....xxqqggooooggogxx....",
+	"...xqggobxxxxxxboogox...",
+	"..xqgobxxxttttxxxbobxx..",
+	".xqgoxssxtmmtttxssxogox.",
+	"xqgoxswwxwwxxxtxwwwxogox",
+	"xgoxwwwxtwwxxxttxwwwxobx",
+	"xboxwwwxtmxxxxttxwwwxobx",
+	"xbogxwwwxtmttmtxwwwxobbx",
+	".xbogxssxttmmttxssxobbx.",
+	"..xbogboxxttttxxbboxbx..",
+	"...xxbogoxxxxxxooobxx...",
+	".....xbbooggggoobbx.....",
+	"......xxbbbooobbxx......",
+	"........xxxxxxxx........",
+]
 const THEMES := ["Briar", "Dusk", "Ember", "Birch", "Field"]
 # Panels can be light or dark. Buttons, slot counts and floating loot always
 # sit on dark backgrounds or outlines, so they keep light lettering.
@@ -69,6 +87,7 @@ class Pickup:
 		point.x = clampf(point.x, 18, width - 18)
 		return point.round()
 
+static var _eyes: ImageTexture
 var settings := Settings.new()
 var encounter: Node2D
 var battle: BattleHUD
@@ -98,7 +117,7 @@ var _pickups: Array[Pickup] = []
 var _frames: Array[StyleBoxTexture] = []
 
 
-func setup(gathering: Gathering, controls, trail) -> void:
+func setup(gathering: Gathering, controls, field_encounter) -> void:
 	# Tile the edges and center at one texel per world pixel, even on odd widths.
 	for i in Frame.size():
 		var frame := StyleBoxTexture.new()
@@ -111,8 +130,8 @@ func setup(gathering: Gathering, controls, trail) -> void:
 	_apply_theme(maxi(0, THEMES.find(settings.palette)))
 	_field = gathering
 	_controls = controls
-	encounter = trail
-	battle = BattleHUD.new(self, trail)
+	encounter = field_encounter
+	battle = BattleHUD.new(self, encounter)
 	_device = Device.TOUCH if controls.touch_device else Device.KEYS
 	gathering.notice.connect(_notify)
 	gathering.collected.connect(_collected)
@@ -188,6 +207,17 @@ func _settings_button() -> Rect2:
 
 func _bag_button() -> Rect2:
 	return _corner_button(get_viewport_rect().size.y - 32)
+
+
+func _sneak_rect() -> Rect2:
+	var hit := _corner_button(_bag_button().get_center().y - 46)
+	if left_handed:
+		# On short screens the last party portrait can reach into the tap margin.
+		for i in encounter.party.size():
+			var slot := _portrait(i)
+			if hit.intersects(slot):
+				hit = hit.grow_individual(0, hit.position.y - slot.end.y, 0, 0)
+	return hit
 
 
 func _portrait(index := 0) -> Rect2:
@@ -431,8 +461,14 @@ func handle(event: InputEvent) -> bool:
 	if not open and encounter.active:
 		battle.handle(event, key, pad, tapped)
 		return true
+	if not open and (key == KEY_SHIFT or pad == JOY_BUTTON_LEFT_STICK
+			or (tapped and _sneak_rect().has_point(event.position))):
+		encounter.toggle_sneak()
+		return true
 	if tapped:
-		return _tap(event.position)
+		return _tap(event.position) or encounter.try_engage(event.position)
+	if not open and (key == KEY_Q or pad == JOY_BUTTON_X):
+		return encounter.try_engage()
 	if not open and (key == KEY_ESCAPE or pad == JOY_BUTTON_START):
 		toggle(Menu.SETTINGS)
 		return true
@@ -485,6 +521,12 @@ func _image(item: int, center: Vector2, small := false, tint := Color.WHITE) -> 
 		Rect2(Vector2(item * side, 0), size), tint)
 
 
+func _outlined_text(baseline: Vector2, value: String, color: Color) -> void:
+	for offset in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_string(FONT, baseline + offset, value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(INK, color.a))
+	draw_string(FONT, baseline, value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+
+
 func _draw_pickups() -> void:
 	var camera := _field.get_global_transform_with_canvas()
 	for pickup in _pickups:
@@ -496,10 +538,7 @@ func _draw_pickups() -> void:
 				center.x = slot.end.x
 		var label := "+%d" % pickup.amount
 		var alpha := pickup.opacity()
-		var baseline := center + Vector2(-15, 3)
-		for offset in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			draw_string(FONT, baseline + offset, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(INK, alpha))
-		draw_string(FONT, baseline, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(PAPER, alpha))
+		_outlined_text(center + Vector2(-15, 3), label, Color(PAPER, alpha))
 		_image(pickup.item, center + Vector2(7, 0), true, Color(Color.WHITE, alpha))
 
 
@@ -533,9 +572,16 @@ func _draw() -> void:
 		_draw_goal()
 	_draw_corner(_settings_button(), true)
 	_draw_corner(_bag_button(), false)
+	_draw_sneak()
+	if encounter.notice_time > 0:
+		var alpha := smoothstep(0.0, 0.4, encounter.notice_time)
+		var width := FONT.get_string_size(encounter.notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var baseline := Vector2(floorf((get_viewport_rect().size.x - width) / 2), 65 if _seconds > 0 else 72)
+		_outlined_text(baseline, encounter.notice, Color(encounter.notice_color, alpha))
 	if _seconds > 0:
 		var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 36
-		var r := Rect2(floorf((get_viewport_rect().size.x - width) / 2), 62, width, 26)
+		var y := 74 if encounter.notice_time > 0 else 62
+		var r := Rect2(floorf((get_viewport_rect().size.x - width) / 2), y, width, 26)
 		_box(r)
 		_vines(Rect2(r.position, Vector2(16, 26)), LEFT_VINES)
 		_vines(Rect2(r.end - Vector2(16, 26), Vector2(16, 26)), RIGHT_VINES)
@@ -571,6 +617,38 @@ func _fighter_icon(index: int, center: Vector2) -> void:
 func _gear(center: Vector2) -> void:
 	draw_texture_rect_region(SETTINGS_ICONS, Rect2(center - Vector2(12, 12), Vector2(24, 24)),
 		Rect2(0, 0, 24, 24))
+
+
+static func _eye_icons() -> ImageTexture:
+	var palette := {
+		"x": Color("271e29"), "b": Color("784731"), "o": Color("dc9550"),
+		"g": GOLD, "q": Color("fff6d3"), "w": PAPER, "s": Color("b9c4b4"),
+		"t": Color("248d85"), "m": Color("82f0c7"),
+	}
+	var sheet := Image.create(48, 24, false, Image.FORMAT_RGBA8)
+	for y in EYE.size():
+		for x in 24:
+			var pixel: String = EYE[y][x]
+			if pixel != ".":
+				sheet.set_pixel(x, y + 4, palette[pixel])
+				sheet.set_pixel(x + 24, y + 4, palette[pixel])
+	# The bright diagonal also distinguishes sneaking without relying on color.
+	var stroke := [INK, INK, Color("baffdd"), Color("62dda8"), INK, INK]
+	for i in range(3, 21):
+		for j in stroke.size():
+			sheet.set_pixel(24 + i, 20 - i + j, stroke[j])
+	return ImageTexture.create_from_image(sheet)
+
+
+func _draw_sneak() -> void:
+	if not _eyes:
+		_eyes = _eye_icons()
+	var center := _sneak_rect().get_center().round()
+	var region := Rect2(24 if encounter.sneaking else 0, 0, 24, 24)
+	draw_texture_rect_region(_eyes, Rect2(center - Vector2(12, 12), region.size), region)
+	var shortcut := _hint("Shift", "L3")
+	if shortcut:
+		_center(Rect2(center + Vector2(-21, 13), Vector2(42, 11)), shortcut, _colors.accent)
 
 
 func _draw_corner(hit: Rect2, gear: bool) -> void:

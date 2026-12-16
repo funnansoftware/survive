@@ -6,7 +6,10 @@ enum Facing { FRONT, RIGHT, BACK, LEFT }
 const STRIDE := 32.0
 const IDLE := [&"idle_front", &"idle_right", &"idle_back", &"idle_left"]
 const WALK := [&"walk_front", &"walk_right", &"walk_back", &"walk_left"]
+const CROUCH := [&"crouch_front", &"crouch_right", &"crouch_back", &"crouch_left"]
+const SNEAK := [&"sneak_front", &"sneak_right", &"sneak_back", &"sneak_left"]
 const GATHER := [&"gather_front", &"gather_right", &"gather_back", &"gather_left"]
+const Art := preload("res://actors/hero_art.gd")
 const TRAVELLER := preload("res://art/actors/traveller.tres")
 const FIGHTER := preload("res://art/actors/fighter.png")
 const COMBAT_CELL := Vector2i(72, 64)
@@ -17,20 +20,44 @@ const COMBAT := {
 }
 
 static var _battle: SpriteFrames
+static var _stealth: SpriteFrames
 var _view := Facing.FRONT
 
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Prepare the shared atlas at scene load, before a player taps Sneak.
+	if not _stealth:
+		_stealth = _stealth_frames()
 	_explore()
 
 
-func _explore() -> void:
-	if sprite_frames == TRAVELLER:
+func _explore(sneaking := false) -> void:
+	var clips := _stealth if sneaking else TRAVELLER
+	if sprite_frames == clips:
 		return
-	sprite_frames = TRAVELLER
-	animation = IDLE[_view]
-	offset.y = -sprite_frames.get_frame_texture(animation, 0).get_height() * 0.5
+	sprite_frames = clips
+	animation = CROUCH[_view] if sneaking else IDLE[_view]
+	offset.y = -Art.SIZE.y * 0.5
+
+
+static func _stealth_frames() -> SpriteFrames:
+	var sheet := ImageTexture.create_from_image(Art.new().bake_stealth())
+	var clips := SpriteFrames.new()
+	clips.remove_animation(&"default")
+	for view in Facing.size():
+		clips.add_animation(CROUCH[view])
+		clips.set_animation_speed(CROUCH[view], 20.0)
+		clips.add_animation(SNEAK[view])
+		for i in Art.IDLE_FRAMES + Art.WALK_FRAMES:
+			var cell := AtlasTexture.new()
+			cell.atlas = sheet
+			cell.region = Rect2i(Vector2i(i, view) * Art.SIZE, Art.SIZE)
+			if i < Art.IDLE_FRAMES:
+				clips.add_frame(CROUCH[view], cell, [18, 17, 22, 3][i])
+			else:
+				clips.add_frame(SNEAK[view], cell)
+	return clips
 
 
 static func _battle_frames() -> SpriteFrames:
@@ -58,17 +85,17 @@ func combat(direction: Vector2, action: String, progress: float) -> void:
 	frame = _view * floori(FIGHTER.get_width() / float(COMBAT_CELL.x)) + column
 
 
-func pose(direction: Vector2, distance: float, elapsed: float) -> void:
-	_explore()
+func pose(direction: Vector2, distance: float, elapsed: float, sneaking := false) -> void:
+	_explore(sneaking)
 	if direction.is_zero_approx():
-		animation = IDLE[_view]
+		animation = CROUCH[_view] if sneaking else IDLE[_view]
 		frame = _idle_frame(elapsed)
 		return
 
 	# Hysteresis keeps a noisy thumbstick near a diagonal from flipping views.
 	var bias := -0.08 if _view == Facing.RIGHT or _view == Facing.LEFT else 0.08
 	_face(direction, bias)
-	animation = WALK[_view]
+	animation = SNEAK[_view] if sneaking else WALK[_view]
 	var count := sprite_frames.get_frame_count(animation)
 	frame = int(distance * count / STRIDE) % count
 

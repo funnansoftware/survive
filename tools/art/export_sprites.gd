@@ -3,6 +3,7 @@
 extends SceneTree
 
 const HUD := preload("res://world/pack_hud.gd")
+const Art := preload("res://actors/hero_art.gd")
 const DEST := "res://dist/Survive-Field-Kit.zip"
 const PREVIEW := """config_version=5
 
@@ -69,6 +70,7 @@ func _pack() -> void:
 
 	for file in ["fighter.png", "boar.png"]:
 		_write("Godot/art/actors/" + file, FileAccess.get_file_as_bytes("res://art/actors/" + file))
+	_write("Godot/art/actors/stealth.png", Art.new().bake_stealth().save_png_to_buffer())
 	for file in ["items.png", "broken_rail.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
 	for file in ["supplies.png", "settings.png", "fighter.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
@@ -83,6 +85,11 @@ func _pack() -> void:
 	var settings := HUD.SETTINGS_ICONS.get_image()
 	var gear := settings.get_region(Rect2i(0, 0, 24, 24))
 	_write("Individual/ui/settings_gear.png", gear.save_png_to_buffer())
+	var eyes := HUD._eye_icons().get_image()
+	_write("Godot/art/ui/sneak.png", eyes.save_png_to_buffer())
+	for i in 2:
+		var icon := eyes.get_region(Rect2i(i * 24, 0, 24, 24))
+		_write("Individual/ui/sneak_%s.png" % ("off" if i == 0 else "on"), icon.save_png_to_buffer())
 	var sounds := ["master", "rain", "effects"]
 	for i in sounds.size():
 		var sprite := settings.get_region(Rect2i(24 + 16 * i, 0, 16, 16))

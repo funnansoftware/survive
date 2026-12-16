@@ -2,7 +2,7 @@
 
 Open `Godot/project.godot` from the field kit in Godot 4.7.2 and run it with F5. In the Survive repository, open `examples/field_sample.tscn` and use F6. The sample is an editable map with a breathing, blinking traveller. It has no dependency on the game's scripts.
 
-The traveller, Fighter and boar each have a single animation sheet in `Godot/art/actors`. The kit also includes atlases under `Godot/art` and separate PNGs for static items, icons, props and terrain in `Individual`. To use the editor resources in another project, copy the subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
+The traveller, stealth, Fighter and boar animation sheets are in `Godot/art/actors`. The kit also includes atlases under `Godot/art` and separate PNGs for static items, icons, props and terrain in `Individual`. To use the editor resources in another project, copy the subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
 
 ## Traveller
 
@@ -11,6 +11,8 @@ Assign `art/actors/traveller.tres` to an AnimatedSprite2D. Keep it centered and 
 The sheet uses 40 × 36 cells. From top to bottom the rows face front, right, back and left. Each row contains four idle poses, eight walking frames and eleven gathering frames. SpriteFrames repeats idle poses to time the breaths and blink.
 
 Play `gather_front`, `gather_right`, `gather_back` or `gather_left` once to crouch, pick up an item and stand. The clip lasts 0.55 seconds at 20 fps. The hand closes on frame 6 (counting from zero), about 55% of the way through.
+
+For stealth, load `art/actors/stealth.png` in a centered Sprite2D with **Hframes** 12, **Vframes** 4 and **Offset** (0, −18). It uses the same 40 × 36 cells and direction order. Columns 0–3 show the crouched idle poses. Hold them for 18, 17, 22 and 3 ticks at 20 ticks per second. Columns 4–11 form a sneaking stride over 32 pixels.
 
 ## Fighter and wild boar
 
@@ -34,6 +36,8 @@ The cells in `art/forage/items.png` are 24 × 24 pixels. From left to right the 
 Use `art/ui/supplies.png` for the small icons. The seven 16 × 16 cells follow the same order as the pack icons. Each has its own outline and shading at this size. Draw both sets at native size on whole pixels.
 
 The top row of `art/ui/settings.png` starts with a 24 × 24 gear followed by three 16 × 16 icons for master volume, rain and sound effects. Each icon is also available in `Individual/ui`.
+
+The two 24 × 24 cells in `art/ui/sneak.png` show an open eye for normal movement and a crossed eye while sneaking. The separate icons are `Individual/ui/sneak_off.png` and `Individual/ui/sneak_on.png`.
 
 The 24 × 24 portrait in `art/ui/fighter.png` starts at (0, 0). Starting at (24, 0), seven 16 × 16 cells show the attack, heart, feather, hourglass, boot, tracks and d20 icons. The individual files in `Individual/ui` share the `fighter_` prefix.
 

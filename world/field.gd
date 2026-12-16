@@ -3,6 +3,7 @@ extends Node2D
 const Hero := preload("res://actors/hero.gd")
 const WATER := preload("res://art/field/water.png")
 const WALK_SPEED := 94.0
+const SNEAK_SPEED := WALK_SPEED * 0.55
 const FOLLOW_RATE := 7.0
 const FOCUS := Vector2(0, -13)
 const FOOTFALL := Hero.STRIDE / 2.0
@@ -75,6 +76,8 @@ func _follow(delta: float) -> void:
 	camera.zoom = Vector2.ONE * zoom_factor
 	var half := (view / (2.0 * zoom_factor)).ceil().min(size * 0.5)
 	var target: Vector2 = encounter.focus() if encounter.active else player.position + FOCUS
+	if not encounter.active:
+		target.x += encounter.field_lookahead(half.x)
 	var goal := target.clamp(half, size - half)
 	follow_position = follow_position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
 	follow_position = follow_position.clamp(half, size - half)
@@ -85,7 +88,8 @@ func _physics_process(delta: float) -> void:
 	if closing:
 		return
 	var before := player.position
-	player.velocity = Vector2.ZERO if gathering.busy or hud.open or encounter.active else controls.movement() * WALK_SPEED
+	var speed := SNEAK_SPEED if encounter.sneaking else WALK_SPEED
+	player.velocity = Vector2.ZERO if gathering.busy or hud.open or encounter.active else controls.movement() * speed
 	if not player.velocity.is_zero_approx():
 		player.move_and_slide()
 	player.position = player.position.clamp(Vector2(16, 36), size - Vector2(16, 9))
@@ -106,8 +110,8 @@ func _update_pose(before: Vector2, delta: float) -> void:
 	var direction := traveled.normalized() if traveled.length() > 0.01 else Vector2.ZERO
 	reflection.position = player.position
 	if not gathering.busy and not encounter.posing():
-		hero.pose(direction, distance, elapsed)
-		reflection.pose(direction, distance, elapsed)
+		hero.pose(direction, distance, elapsed, encounter.sneaking)
+		reflection.pose(direction, distance, elapsed, encounter.sneaking)
 	# Use the individual boot for shoreline contacts. Entering clear water also
 	# triggers a splash between footfalls, without leaving an extra print.
 	var left := stride % 2 == 0

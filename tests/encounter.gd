@@ -4,7 +4,7 @@ const Encounter := preload("res://world/encounter.gd")
 const Sheet := preload("res://world/fighter_sheet.gd")
 const Portraits := preload("res://world/party_portraits.gd")
 const Rolls := preload("res://tests/fighter_rules.gd").Scripted
-const ENTRY := Vector2(577, 450)
+const ENTRY := Encounter.DEN + Vector2.RIGHT * (Encounter.SIGHT_RANGE - 1)
 
 
 static func _tap(field, point: Vector2) -> void:
@@ -17,7 +17,7 @@ static func _tap(field, point: Vector2) -> void:
 
 static func _finish(encounter, check: Callable) -> void:
 	# Advance each pending animation through the same signal as the field clock.
-	for i in 32:
+	for i in 60:
 		if not encounter.locked:
 			return
 		encounter.advance(0.2)
@@ -31,10 +31,8 @@ static func _pad(field, button: JoyButton) -> void:
 	field.controls._input(event)
 
 
-static func _return_to_trail(field) -> void:
-	field.player.position = Encounter.SPAWN
-	field.encounter.advance(0.2)
-	field.player.position = ENTRY
+static func _visit(field, position: Vector2) -> void:
+	field.player.position = position
 	field.encounter.advance(0.2)
 
 
@@ -97,7 +95,6 @@ static func _test_party(field, check: Callable) -> void:
 
 static func run(tree, field, check: Callable) -> void:
 	var hud = field.hud
-	var encounter = field.encounter
 	var back_quits: bool = tree.quit_on_go_back
 	_test_layout(check)
 	_test_party(field, check)
@@ -108,15 +105,99 @@ static func run(tree, field, check: Callable) -> void:
 	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check.call(not hud.open and tree.quit_on_go_back == back_quits, "Back dismisses the sheet.")
 
-	# Survival, initiative, first hit, the sapped boar's reply, Wind, final hit.
-	encounter.rules = Rolls.new([12, 18, 6, 12, 3, 15, 16, 3, 9, 12, 4])
-	field.player.position = ENTRY
+	await _test_sneak(tree, field, check)
+	_test_turn(field, check)
+	_test_pursuit(tree, field, check)
+	_test_recovery(field, check)
+	check.call(tree.quit_on_go_back == back_quits, "Exploration restores Android Back after combat.")
+
+
+static func _test_sneak(tree, field, check: Callable) -> void:
+	var encounter = field.encounter
+	var hud = field.hud
+	var home: Vector2 = encounter._animal.position
+	_visit(field, home + Vector2.LEFT * 26)
+	check.call(not encounter.active and not encounter.sight.contains(field.player.position),
+		"Walking behind the boar is safe even at close range.")
+	check.call(field.player.test_move(field.player.global_transform, Vector2.RIGHT * 22),
+		"The living boar blocks a walk through its body.")
+	check.call(not encounter.sight.contains(Vector2(543, 400))
+		and encounter.sight.contains(Vector2(510, 415)),
+		"The tree at the west fence casts a shadow in the boar's view.")
+
+	var was_left: bool = hud.settings.left_handed
+	for left in [true, false]:
+		hud.settings.left_handed = left
+		var button: Rect2 = hud._sneak_rect()
+		var bag: Rect2 = hud._bag_button()
+		check.call(hud.left_handed == left and button.end.y <= bag.position.y
+			and button.get_center().x == bag.get_center().x and not button.intersects(hud._portrait()),
+			"Sneak stays above the bag on either side.")
+		_tap(field, button.get_center())
+		check.call(encounter.sneaking and not hud.open and not field.gathering.busy
+			and field.controls.finger == field.controls.FREE, "Sneak taps never steer or gather.")
+		_tap(field, button.get_center())
+		check.call(not encounter.sneaking, "Tap the same button to stand.")
+	hud.settings.left_handed = was_left
+	field.gathering.busy = true
+	_tap(field, hud._sneak_rect().get_center())
+	check.call(not encounter.sneaking and field.controls.finger == field.controls.FREE,
+		"Gathering prevents an accidental change of stance.")
+	field.gathering.busy = false
+	var key := InputEventKey.new()
+	key.keycode = KEY_SHIFT
+	key.pressed = true
+	field.controls._input(key)
+	check.call(encounter.sneaking, "Shift toggles sneak in the field.")
+	_pad(field, JOY_BUTTON_LEFT_STICK)
+	check.call(not encounter.sneaking, "A stick click toggles sneak.")
+
+	# Cross the outer edge under normal field movement. A total of 15 meets the DC.
+	var rolls := Rolls.new([11, 20])
+	encounter.rules = rolls
+	_visit(field, ENTRY + Vector2.RIGHT * 4)
+	var boar_x: float = home.x - field.player.position.x + 135 - encounter.field_lookahead(135)
+	check.call(boar_x > hud._portrait().end.x + 18 and encounter.field_lookahead(240) == 0,
+		"A narrow phone frames the boar beside the portrait before the player enters sight.")
+	_tap(field, hud._sneak_rect().get_center())
 	await tree.physics_frame
-	await tree.physics_frame
-	check.call(encounter.mode == Encounter.Mode.TRAIL and encounter.detected
-		and not field.gathering.visible and not tree.quit_on_go_back,
-		"Discover tracks on the west road and suspend gathering.")
-	_tap(field, hud.battle.button(Encounter.Choice.FIGHT).get_center())
+	check.call(String(field.hero.animation).begins_with("crouch_")
+		and field.reflection.animation == field.hero.animation and field.reflection.frame == field.hero.frame,
+		"Idle sneaking shows a crouching fighter and matching reflection.")
+	Input.action_press("west")
+	for i in 12:
+		await tree.physics_frame
+	Input.action_release("west")
+	check.call(field.player.velocity.length() < field.WALK_SPEED
+		and is_equal_approx(field.player.velocity.length(), field.SNEAK_SPEED)
+		and field.hero.animation == &"sneak_left" and field.reflection.animation == field.hero.animation
+		and field.reflection.frame == field.hero.frame, "Sneak at reduced speed with matching reflected footsteps.")
+	check.call(encounter.sight.contains(field.player.position) and encounter.sneaking
+		and not encounter.active and rolls.rolls.size() == 1 and encounter.notice.contains("Stealth"),
+		"A successful Stealth check leaves the fighter free to keep moving.")
+	_tap(field, hud._bag_button().get_center())
+	_pad(field, JOY_BUTTON_LEFT_STICK)
+	_pad(field, JOY_BUTTON_B)
+	for i in 20:
+		encounter.advance(0.2)
+	check.call(rolls.rolls.size() == 1 and encounter.sneaking and not encounter.active
+		and encounter._animal.visible and encounter._animal.position == home and field.gathering.visible,
+		"Menus and waiting inside sight neither reroll nor displace the boar.")
+	_visit(field, Encounter.SPAWN)
+	_visit(field, ENTRY)
+	check.call(rolls.rolls.is_empty() and not encounter.active and not encounter.cleared,
+		"Leaving and reentering the cone calls for a fresh check.")
+
+
+static func _test_turn(field, check: Callable) -> void:
+	var encounter = field.encounter
+	var hud = field.hud
+	# Initiative, first hit, the sapped boar's reply, Wind, opportunity attack.
+	encounter.rules.rolls = [18, 6, 12, 3, 15, 16, 3, 9, 1]
+	_tap(field, hud._sneak_rect().get_center())
+	encounter.advance(0.02)
+	check.call(encounter.active and not encounter.sneaking and not field.gathering.visible
+		and not field.get_tree().quit_on_go_back, "Standing up in plain sight starts initiative.")
 	check.call(encounter.locked and not encounter.can_use(Encounter.Action.ATTACK),
 		"Initiative must finish before the first action.")
 	_finish(encounter, check)
@@ -134,13 +215,13 @@ static func run(tree, field, check: Callable) -> void:
 	_pad(field, JOY_BUTTON_BACK)
 	check.call(hud.open, "The character sheet stays accessible in combat.")
 	_pad(field, JOY_BUTTON_B)
-	check.call(not hud.open and not tree.quit_on_go_back, "Leave combat input captured after the sheet closes.")
-	var step := Vector2i(6, 2)
+	check.call(not hud.open and not field.get_tree().quit_on_go_back, "Leave combat input captured after the sheet closes.")
+	var step: Vector2i = duel.player + Vector2i.LEFT
 	_pad(field, JOY_BUTTON_DPAD_UP)
 	_pad(field, JOY_BUTTON_DPAD_LEFT)
 	_pad(field, JOY_BUTTON_A)
 	_finish(encounter, check)
-	check.call(field.player.position == Encounter.point(step) and duel.feet == 25 and duel.action,
+	check.call(field.player.position == encounter.point(step) and duel.feet == 25 and duel.action,
 		"A five-foot step on the road preserves the action.")
 	_pad(field, JOY_BUTTON_X)
 	_finish(encounter, check)
@@ -154,62 +235,74 @@ static func run(tree, field, check: Callable) -> void:
 	_finish(encounter, check)
 	check.call(encounter.rules.hp == encounter.rules.MAX_HP and encounter.rules.winds == 1
 		and not duel.bonus and duel.action, "Second Wind heals and leaves the main action available.")
-	encounter.act(Encounter.Action.ATTACK)
-	_finish(encounter, check)
-	check.call(encounter.mode == Encounter.Mode.RESULT and encounter.rules.boar_hp == 0,
-		"The finishing hit leads to the victory screen.")
 
-	encounter.resolve(true)
-	check.call(encounter.mode == Encounter.Mode.TRAIL and encounter.rules.winds == 2
-		and encounter.rules.boar_hp == encounter.rules.BOAR_HP, "Retry restores both combatants.")
-	# The boar wins initiative but misses. The final rolls guarantee Stealth with or without cover.
-	encounter.rules = Rolls.new([1, 20, 1, 20, 20])
-	encounter.choose(Encounter.Choice.FIGHT)
-	_finish(encounter, check)
-	check.call(encounter.duel != null and not encounter.duel.initiative.first
-		and encounter.duel.player_turn and encounter.duel.adjacent(), "The boar takes its opening turn.")
-	encounter.act(Encounter.Action.FLEE)
-	encounter.advance(0.2)
-	check.call(not encounter.active and not encounter.cleared and field.player.position == ENTRY
-		and field.gathering.visible and tree.quit_on_go_back == back_quits,
-		"Retreat restores free movement without immediately reopening the encounter.")
-	_return_to_trail(field)
-	check.call(encounter.mode == Encounter.Mode.TRAIL, "Returning to the trail offers another choice.")
-	encounter.choose(Encounter.Choice.LEAVE)
-	check.call(not encounter.active and not encounter.cleared, "Leaving keeps the encounter available.")
-	_return_to_trail(field)
-	# A failed sneak leads directly into initiative. Test a lethal charge.
-	encounter.detected = false
-	encounter.rules = Rolls.new([1, 1, 19, 20, 6, 6, 6, 6])
-	var original_pack = field.gathering.pack
-	encounter.choose(Encounter.Choice.SNEAK)
-	_finish(encounter, check)
-	check.call(encounter.mode == Encounter.Mode.RESULT and encounter.rules.hp == 0,
-		"Failure to hide can lead to a boar charge and defeat.")
-	encounter.resolve(false)
-	check.call(not encounter.active and not encounter.cleared and field.player.position == Encounter.SPAWN
-		and encounter.rules.hp == 12 and field.gathering.pack == original_pack, "Recover with the original pack.")
-	_return_to_trail(field)
-	# A move out of reach requires explicit confirmation before spending the reaction.
-	encounter.rules = Rolls.new([1, 20, 1, 1])
-	encounter.choose(Encounter.Choice.FIGHT)
-	_finish(encounter, check)
-	var away := Vector2i(8, 2)
+	var away: Vector2i = duel.player + Vector2i.RIGHT
 	encounter.move_to(away)
 	check.call(encounter.rules.reaction and not encounter.locked and encounter.cursor == away,
 		"Warn before leaving melee reach.")
 	encounter.move_to(away)
 	_finish(encounter, check)
-	check.call(not encounter.rules.reaction and encounter.duel.player == away,
+	check.call(not encounter.rules.reaction and duel.player == away,
 		"The confirmed move resolves exactly one opportunity attack.")
+	var feet_before: Vector2 = field.player.position
 	encounter.act(Encounter.Action.FLEE)
-	_return_to_trail(field)
-	encounter.rules = Rolls.new([20, 20])
-	encounter.choose(Encounter.Choice.SNEAK)
+	encounter.advance(0.2)
+	check.call(not encounter.active and field.player.position == feet_before
+		and encounter.rules.boar_hp == 7 and encounter.rules.winds == 1,
+		"Disengaging preserves positions, wounds and spent resources.")
+
+
+static func _test_pursuit(tree, field, check: Callable) -> void:
+	var encounter = field.encounter
+	var home: Vector2 = encounter._animal.position
+	var back_quits: bool = tree.quit_on_go_back
+	_visit(field, Encounter.SPAWN)
+	# No Stealth roll while walking. The boar wins initiative, approaches and misses.
+	encounter.rules.rolls = [1, 20, 1]
+	_visit(field, ENTRY)
 	_finish(encounter, check)
-	check.call(encounter.mode == Encounter.Mode.RESULT and encounter.duel == null,
-		"Successful Stealth resolves the encounter without a fight.")
-	encounter.resolve(false)
-	_return_to_trail(field)
-	check.call(encounter.cleared and not encounter.active and field.gathering.visible,
-		"Continuing after a successful sneak permanently clears this trail.")
+	check.call(encounter.duel != null and not encounter.duel.initiative.first
+		and encounter.duel.player_turn and encounter.duel.adjacent() and encounter.rules.rolls.is_empty(),
+		"An exposed fighter enters combat directly and the boar takes its opening turn.")
+	var pursued: Vector2 = encounter._animal.position
+	encounter.act(Encounter.Action.FLEE)
+	encounter.advance(0.2)
+	check.call(not encounter.active and not encounter.cleared and pursued != home
+		and encounter._animal.position == pursued and encounter._animal.visible
+		and field.gathering.visible and tree.quit_on_go_back == back_quits,
+		"A charging boar stays where it stopped when the fighter flees.")
+
+
+static func _test_recovery(field, check: Callable) -> void:
+	var encounter = field.encounter
+	var pack = field.gathering.pack
+	var boar: Vector2 = encounter._animal.position
+	_visit(field, Encounter.SPAWN)
+	# Miss the DC by one, lose initiative and take a lethal charge.
+	encounter.rules.rolls = [10, 1, 19, 20, 6, 6, 6, 6]
+	_pad(field, JOY_BUTTON_LEFT_STICK)
+	_visit(field, boar + Vector2.RIGHT * (Encounter.SIGHT_RANGE - 1))
+	check.call(encounter.active and not encounter.sneaking and encounter.log_line.contains("Stealth"),
+		"Failed Stealth starts a fight in the field.")
+	_finish(encounter, check)
+	encounter.advance(0.2)
+	check.call(not encounter.active and not encounter.cleared and field.player.position == Encounter.SPAWN
+		and encounter.rules.hp == 12 and field.gathering.pack == pack and encounter.rules.boar_hp == 7
+		and encounter._animal.position != boar, "Recover with the pack while the wounded boar stays put.")
+
+	# Approach from behind and voluntarily engage the same boar.
+	boar = encounter._animal.position
+	_visit(field, boar + Vector2.LEFT * 26)
+	field._follow(5.0)
+	field.camera.force_update_scroll()
+	encounter.rules.rolls = [18, 6, 12, 4]
+	_tap(field, encounter.get_global_transform_with_canvas() * (boar + Vector2.UP * 12))
+	_finish(encounter, check)
+	check.call(encounter.active and encounter.duel.adjacent(), "Tap the nearby boar to engage voluntarily.")
+	encounter.act(Encounter.Action.ATTACK)
+	_finish(encounter, check)
+	_visit(field, boar + Vector2.RIGHT * 26)
+	check.call(encounter.cleared and not encounter.active and encounter.rules.boar_hp == 0
+		and encounter._animal.position == boar and encounter._animal.visible and field.gathering.visible
+		and encounter.sight.polygon.is_empty() and not encounter.try_engage(),
+		"The fallen boar remains in the field and can no longer engage.")

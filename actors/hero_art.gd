@@ -311,6 +311,65 @@ func _frame(view: int, frame: int) -> void:
 			_stamp(HOOD_BACK, -10 + sway, head)
 
 
+func _stealth_frame(view: int, frame: int) -> void:
+	_origin = Vector2i(frame * SIZE.x + (SIZE.x >> 1), (view + 1) * SIZE.y)
+	var walking := frame >= IDLE_FRAMES
+	var phase := frame - IDLE_FRAMES if walking else 0
+	# Stay low. Shift weight onto the planted foot before lifting the other boot.
+	var lift := int(phase % 4 == 2) if walking else int(frame == 1)
+	var step := int([7, 4, 0, -4, -7, -4, 0, 4][phase]) if walking else 4
+	var air := int([0, 1, 2, 1][phase % 4])
+	var near_lift := air if phase >= 4 else 0
+	var far_lift := air if phase < 4 else 0
+	var head := -27 - lift
+	var hip := -16 - lift
+	var tail: Array = TAILS[[0, 1, 2, 1][phase % 4 if walking else frame]]
+	if view == SIDE:
+		# Lean forward over bent knees. The free hand balances the leading leg.
+		_stamp(BOOT_SIDE, -4, -10 - far_lift, true, false, -step)
+		_stamp(BOOT_SIDE, -4, -10 - near_lift, false, false, step)
+		_stamp(SLEEVE, 3, hip + 1, true, true, 2 + roundi(step * 0.5))
+		_stamp(COAT, -4, hip, false, false, -4)
+		_stamp(PACK, -11, hip - 1)
+		_stamp(tail, -19, hip + 1)
+		_stamp(SCARF, -5, hip + 2)
+		_stamp(SLEEVE, 0, hip + 2, false, false, -step)
+		_stamp(HOOD_SIDE, -6, head)
+		if frame == 3:
+			_stamp(["s", "x"], 9, head + 12)
+	else:
+		var sway := signi(step) if walking else 0
+		_stamp(BOOT, -9, -10 - far_lift)
+		_stamp(BOOT, 3, -10 - near_lift)
+		_stamp(tail, -18, hip + 1)
+		_stamp(COAT, -7 + sway, hip)
+		_stamp(SLEEVE, -10 + sway, hip - sway, sway > 0, false, -3)
+		_stamp(SLEEVE, 5 + sway, hip + sway, sway < 0, true, 3)
+		if view == FRONT:
+			_stamp(HOOD_FRONT, -9 + sway, head)
+			_stamp(SCARF, -7 + sway, head + 15)
+			if frame == 3:
+				_stamp(["stttttts", "xx....xx"], -4, head + 12)
+		else:
+			_stamp(PACK, -6 + sway, hip)
+			_stamp(SCARF, -7 + sway, hip)
+			_stamp(HOOD_BACK, -10 + sway, head)
+
+
+func bake_stealth() -> Image:
+	var columns := IDLE_FRAMES + WALK_FRAMES
+	_atlas = Image.create(SIZE.x * columns, SIZE.y * 4, false, Image.FORMAT_RGBA8)
+	for view in 3:
+		for frame in columns:
+			_stealth_frame(view, frame)
+	# Duplicate the side poses in the same stride order for the left-facing row.
+	for frame in columns:
+		var cell := _atlas.get_region(Rect2i(Vector2i(frame, SIDE) * SIZE, SIZE))
+		cell.flip_x()
+		_atlas.blit_rect(cell, Rect2i(Vector2i.ZERO, SIZE), Vector2i(frame, 3) * SIZE)
+	return _atlas
+
+
 func _gather(view: int, phase: int) -> void:
 	var column := IDLE_FRAMES + WALK_FRAMES + phase
 	_origin = Vector2i(column * SIZE.x + (SIZE.x >> 1), (view + 1) * SIZE.y)

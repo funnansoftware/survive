@@ -19,6 +19,7 @@ func check(condition: bool, message: String) -> void:
 func _run() -> void:
 	preload("res://tests/fighter_rules.gd").run(check)
 	preload("res://tests/battle_grid.gd").run(check)
+	preload("res://tests/sight.gd").run(check)
 	preload("res://tests/duel.gd").run(check)
 	var field = load("res://world/field.tscn").instantiate()
 	root.add_child(field)

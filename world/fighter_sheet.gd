@@ -2,10 +2,10 @@ extends RefCounted
 ## The sheet shares the pack's native pixel grid, palette and close button.
 const TABS := ["Fighter", "Skills", "Guide"]
 const TIPS := [
-	"Follow the road west for hoofprints.",
-	"Tap a tile to move. Mud costs 10 ft.",
-	"Attack uses movement to close in.",
-	"Wind heals. End turn lets the boar act.",
+	"West road. Tap the eye to sneak.",
+	"Red cone? Roll Stealth vs DC 15.",
+	"Tap a tile to move or a foe to fight.",
+	"Wind heals. Flee to break away.",
 ]
 # Keep the credit in the game, including standalone APKs without NOTICE.
 const CREDIT := [
