@@ -3,11 +3,13 @@ extends RefCounted
 const SIZE := Vector2(40, 46)
 const GAP := 4
 const STEP := SIZE.y + GAP
-const WELL_HEIGHT := 26
+const INSET := 4
+const WELL_HEIGHT := int(SIZE.y) - 2 * INSET
 const GRID_MARGIN := 125  # Half the battlefield width, plus 8px of clearance.
 const HeroArt := preload("res://actors/hero_art.gd")
-const HEALTH_TINT := Color("ed102440")
-const HEALTH_EDGE := Color("ff433766")
+const TRAVELLER := preload("res://art/actors/traveller.tres")
+const DAMAGE_TINT := Color("ed102440")
+const DAMAGE_EDGE := Color("ff433766")
 
 static var _fighter_backdrop: ImageTexture
 
@@ -31,9 +33,12 @@ static func slot(view: Vector2, index: int, count: int, in_encounter: bool) -> R
 
 
 static func fill_height(hp: int, maximum: int) -> int:
-	if hp <= 0 or maximum <= 0:
+	if maximum <= 0 or hp >= maximum:
 		return 0
-	return clampi(roundi(float(WELL_HEIGHT) * hp / maximum), 1, WELL_HEIGHT)
+	if hp <= 0:
+		return WELL_HEIGHT
+	var damage := float(maximum - hp) / maximum
+	return clampi(roundi(WELL_HEIGHT * damage), 1, WELL_HEIGHT - 1)
 
 
 static func _backdrop(size: Vector2i, accent: Color) -> ImageTexture:
@@ -50,20 +55,30 @@ static func _backdrop(size: Vector2i, accent: Color) -> ImageTexture:
 
 static func draw(hud, rect: Rect2, member) -> void:
 	hud._box(rect)
-	var well := Rect2(rect.position + Vector2(4, 4), Vector2(SIZE.x - 8, WELL_HEIGHT))
+	var well := rect.grow(-INSET)
 	if not _fighter_backdrop:
 		_fighter_backdrop = _backdrop(Vector2i(well.size), HeroArt.PALETTE["p"])
-	hud.draw_rect(rect.grow(-4), Color("201a24"))
 	hud.draw_texture(_fighter_backdrop, well.position)
-	hud._fighter_icon(0, well.get_center())
 
-	# Tint the whole portrait from the bottom up, leaving the frame and HP clear.
+	# Center the hood and crop the trailing scarf inside the frame at native scale.
+	var fighter := TRAVELLER.get_frame_texture(&"idle_front", 0)
+	var source := Rect2(5, 0, well.size.x, fighter.get_height())
+	var target := Rect2(well.position.x, well.end.y - source.size.y, source.size.x, source.size.y)
+	hud.draw_texture_rect_region(fighter, target, source)
+	# Let the boots fade into shadow under the numbers without a separate text bar.
+	for height in [11, 8, 5, 2]:
+		hud.draw_rect(Rect2(well.position.x, well.end.y - height, well.size.x, height), Color("14191f22"))
+
+	# The damage layer rises from the inner frame, behind the HP lettering.
 	var fill := fill_height(member.hp, member.MAX_HP)
 	if fill > 0:
 		var red := Rect2(well.position.x, well.end.y - fill, well.size.x, fill)
-		hud.draw_rect(red, HEALTH_TINT)
+		hud.draw_rect(red, DAMAGE_TINT)
 		if fill < WELL_HEIGHT:
-			hud.draw_rect(Rect2(red.position, Vector2(red.size.x, 1)), HEALTH_EDGE)
-	hud.draw_rect(Rect2(well.position.x, well.end.y, well.size.x, 1), hud.INK)
-	var label := Rect2(rect.position + Vector2(0, 31), Vector2(SIZE.x, 11))
-	hud._center(label, "%d/%d" % [member.hp, member.MAX_HP], hud.PAPER)
+			hud.draw_rect(Rect2(red.position, Vector2(red.size.x, 1)), DAMAGE_EDGE)
+
+	var label := Rect2(well.position.x, well.end.y - 11, well.size.x, 11)
+	var value := "%d/%d" % [member.hp, member.MAX_HP]
+	for offset in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT]:
+		hud._center(Rect2(label.position + offset, label.size), value, hud.INK)
+	hud._center(label, value, hud.PAPER)

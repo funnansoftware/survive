@@ -39,10 +39,11 @@ static func _return_to_trail(field) -> void:
 
 
 static func _test_layout(check: Callable) -> void:
-	var full := Portraits.WELL_HEIGHT
-	check.call(Portraits.fill_height(12, 12) == full and Portraits.fill_height(6, 12) * 2 == full
-		and Portraits.fill_height(1, 12) > 0 and Portraits.fill_height(0, 12) == 0,
-		"HP shades the frame from empty to full, including a visible final hit point.")
+	check.call(Portraits.WELL_HEIGHT == 38, "Damage covers the full portrait interior.")
+	for sample in [[12, 12, 0], [11, 12, 3], [6, 12, 19], [1, 12, 35], [0, 12, 38],
+			[13, 12, 0], [-1, 12, 38], [0, 0, 0], [99, 100, 1], [1, 100, 37]]:
+		check.call(Portraits.fill_height(sample[0], sample[1]) == sample[2],
+			"At %d/%d HP, damage should shade %d rows." % sample)
 	for view in [Vector2(480, 270), Vector2(270, 480), Vector2(360, 480), Vector2(640, 360)]:
 		for active in [true, false]:
 			var previous: Array[Rect2] = []
