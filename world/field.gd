@@ -76,10 +76,16 @@ func _follow(delta: float) -> void:
 	camera.zoom = Vector2.ONE * zoom_factor
 	var half := (view / (2.0 * zoom_factor)).ceil().min(size * 0.5)
 	var target: Vector2 = encounter.focus() if encounter.active else player.position + FOCUS
-	if not encounter.active:
+	if encounter.active:
+		target.y -= encounter.camera_offset(view.y) / zoom_factor
+	else:
 		target.x += encounter.field_lookahead(half.x)
 	var goal := target.clamp(half, size - half)
-	follow_position = follow_position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
+	# On rotation the old portrait offset could put the grid under the buttons.
+	if encounter.active and delta == 0.0:
+		follow_position = goal
+	else:
+		follow_position = follow_position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
 	follow_position = follow_position.clamp(half, size - half)
 	camera.position = follow_position.round()
 

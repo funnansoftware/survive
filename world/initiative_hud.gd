@@ -6,7 +6,7 @@ const SHEET := preload("res://art/ui/initiative.png")
 const LARGE := 32
 const SMALL := 26
 const STEP := 36
-const CLEARANCE := 58
+const HEIGHT := 58
 const BAR_WIDTH := 96
 const BAR_HEIGHT := 9
 const BOAR := Rect2(0, 0, 24, 24)
@@ -16,10 +16,14 @@ const ARROW := Rect2(60, 0, 12, 8)
 const FINIAL := Rect2(60, 8, 12, 8)
 
 
-static func slot(width: float, index: int, count: int, active: bool) -> Rect2:
+static func slot(frame: Rect2, index: int, count: int, active: bool) -> Rect2:
 	var side := LARGE if active else SMALL
-	var center := floorf((width - STEP * (count - 1)) / 2) + index * STEP
-	return Rect2(center - side / 2, 2 + (LARGE - side) / 2, side, side)
+	var center := floorf(frame.get_center().x - STEP * (count - 1) * 0.5) + index * STEP
+	return Rect2(center - side / 2, frame.position.y + 2 + (LARGE - side) / 2, side, side)
+
+
+static func bottom(frame: Rect2) -> float:
+	return frame.position.y + HEIGHT
 
 
 static func health_width(hp: int, maximum: int) -> int:
@@ -47,8 +51,9 @@ static func _portrait(hud, rect: Rect2, actor: Duel.Actor, active: bool, rules: 
 		hud.draw_texture_rect_region(SHEET, Rect2(arrow, ARROW.size), ARROW)
 
 
-static func _enemy(hud, center: float, hp: int, maximum: int) -> void:
-	var bar := Rect2(center - BAR_WIDTH / 2, CLEARANCE - BAR_HEIGHT - 1, BAR_WIDTH, BAR_HEIGHT)
+static func _enemy(hud, frame: Rect2, hp: int, maximum: int) -> void:
+	var center := floorf(frame.get_center().x)
+	var bar := Rect2(center - BAR_WIDTH / 2, bottom(frame) - BAR_HEIGHT - 1, BAR_WIDTH, BAR_HEIGHT)
 	var name := "Wild Boar"
 	var font: Font = hud.FONT
 	var title_width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
@@ -72,11 +77,10 @@ static func _enemy(hud, center: float, hp: int, maximum: int) -> void:
 		hud.draw_texture_rect_region(SHEET, Rect2(p - FINIAL.size / 2, size), FINIAL)
 
 
-static func draw(hud, duel: Duel, preparing: bool) -> void:
-	var width: float = hud.get_viewport_rect().size.x
+static func draw(hud, frame: Rect2, duel: Duel, preparing: bool) -> void:
 	# Don't reveal who won until both initiative dice have landed.
 	var order := Duel.ROSTER if preparing else duel.turn_order
 	for i in order.size():
 		var active := not preparing and i == duel.turn_index
-		_portrait(hud, slot(width, i, order.size(), active), order[i], active, duel.rules)
-	_enemy(hud, floorf(width / 2), duel.rules.boar_hp, duel.rules.BOAR_HP)
+		_portrait(hud, slot(frame, i, order.size(), active), order[i], active, duel.rules)
+	_enemy(hud, frame, duel.rules.boar_hp, duel.rules.BOAR_HP)

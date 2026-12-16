@@ -13,11 +13,15 @@ func _init(pack, fight: Encounter) -> void:
 	encounter = fight
 
 
-func _area() -> Rect2:
-	var view := hud.get_viewport_rect().size
+static func action_area(view: Vector2) -> Rect2:
+	# Always use the full screen here, even when the map edge shifts the grid.
 	var width := minf(view.x - 14, 304)
 	var height := 58
 	return Rect2(floorf((view.x - width) / 2), view.y - height - 2, width, height)
+
+
+func _area() -> Rect2:
+	return action_area(hud.get_viewport_rect().size)
 
 
 func button(index: int) -> Rect2:
@@ -54,11 +58,12 @@ func handle(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
 				return
 		var duel := encounter.duel
 		var index := duel.turn_order.find(Encounter.Duel.Actor.FIGHTER)
-		var slot := Initiative.slot(hud.get_viewport_rect().size.x, index, duel.turn_order.size(), duel.player_turn)
+		var frame := encounter.hud_frame()
+		var slot := Initiative.slot(frame, index, duel.turn_order.size(), duel.player_turn)
 		if slot.has_point(event.position):
 			hud.toggle(hud.Menu.SHEET, 0)
 			return
-		if not _area().has_point(event.position) and event.position.y > Initiative.CLEARANCE:
+		if not _area().has_point(event.position) and event.position.y > Initiative.bottom(frame):
 			var point: Vector2 = encounter.get_global_transform_with_canvas().affine_inverse() * event.position
 			var cell := encounter.cell_at(point)
 			# The upper part of the boar extends beyond its ground tile.
@@ -145,7 +150,7 @@ func _status(area: Rect2) -> void:
 
 
 func draw() -> void:
-	Initiative.draw(hud, encounter.duel, encounter.preparing)
+	Initiative.draw(hud, encounter.hud_frame(), encounter.duel, encounter.preparing)
 	var area := _area()
 	hud._box(area)
 	_status(area)
@@ -172,7 +177,7 @@ func _dice_rect(pc: bool, view: Vector2) -> Rect2:
 	var other := encounter._animal if pc else encounter._player
 	var feet := actor.get_global_transform_with_canvas().origin
 	var height := 36 if pc and not encounter.sneaking else 31
-	var top := Initiative.CLEARANCE if encounter.active else 72
+	var top := Initiative.bottom(encounter.hud_frame()) if encounter.active else 72.0
 	var box := dice.bounds(feet, height, view, top)
 	# At the top row, or with the two actors in a column, there may be
 	# another head or the status bar directly above the roller.
@@ -205,7 +210,7 @@ func draw_rolls() -> void:
 	if encounter.active and encounter.float_age < 0.92:
 		var k := encounter.float_age / 0.92
 		var pos := encounter.get_global_transform_with_canvas() * encounter.float_origin
-		pos.y = maxf(64.0, pos.y - 37 - 20 * k)
+		pos.y = maxf(Initiative.bottom(encounter.hud_frame()) + 6, pos.y - 37 - 20 * k)
 		for box in [fighter, boar]:
 			if box.has_area() and box.grow_individual(14, 7, 14, 7).has_point(pos):
 				pos.x = box.position.x - 14 if pos.x < box.get_center().x else box.end.x + 14

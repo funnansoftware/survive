@@ -28,7 +28,9 @@ static func slot(view: Vector2, index: int, count: int, in_encounter: bool) -> R
 		# A narrow phone has no side gutter beside the nine-column battlefield.
 		# Keep the middle unobstructed and mirror each pair across the grid.
 		x = 8 + floori(index / 2.0) * (SIZE.x + GAP)
-		y = middle - 90 - SIZE.y if index % 2 == 0 else middle + 90
+		# Leave four pixels above the action panel for the lower portrait.
+		var offset := minf(90, middle - 60 - SIZE.y - 4)
+		y = middle - offset - SIZE.y if index % 2 == 0 else middle + offset
 	return Rect2(Vector2(x, y).floor(), SIZE)
 
 

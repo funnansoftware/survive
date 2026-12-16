@@ -58,7 +58,9 @@ Dice tumble above the character making the roll. Each face shows the natural rol
 
 ### Taking a turn
 
-Read the portraits at the top from left to right for initiative order. Once the dice land, each portrait keeps its place for the fight. The larger portrait with the gold arrow shows whose turn it is. Reactions leave the arrow in place.
+On tall screens the camera frames the fight in the lower part of the display. The action buttons stay at the bottom. Initiative and health sit above the grid at a consistent distance from the buttons, moving up with the grid if the camera reaches the edge of the field.
+
+Read the portraits above the grid from left to right for initiative order. Once the dice land, each portrait keeps its place for the fight. The larger portrait with the gold arrow shows whose turn it is. Reactions leave the arrow in place.
 
 The same translucent red tint rises from the bottom of each portrait as that combatant takes damage and recedes as they heal. The boar’s name sits above its health bar, with current and maximum HP centered inside the bar. Tap either Fighter portrait on your turn to open the sheet.
 

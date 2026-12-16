@@ -7,6 +7,7 @@ const Boar := preload("res://actors/boar.gd")
 const RollDisplay := preload("res://world/roll_display.gd")
 const Sight := preload("res://rules/sight.gd")
 const CELL := 26
+const COMBAT_HEIGHT := 384
 const DEN := Vector2(432, 450)
 const SPAWN := Vector2(720, 450)
 const NO_CELL := Vector2i(-1, -1)
@@ -111,6 +112,23 @@ func focus() -> Vector2:
 	# On the 270px field, the top row needs room for the Fighter's hood
 	# below the enemy bar. Leave the last row just clear of the buttons.
 	return point(Grid.SIZE / 2) + Vector2(0, -9)
+
+
+static func camera_offset(height: float) -> float:
+	# Aim the grid at the middle of the bottom portion of a tall display.
+	return maxf(0.0, (height - COMBAT_HEIGHT) * 0.5)
+
+
+static func combat_frame(view: Vector2, focus_y: float) -> Rect2:
+	var height := minf(view.y, COMBAT_HEIGHT)
+	# Follow the board up if the camera is still easing in or hits the map edge.
+	var top := clampf(roundf(focus_y - height * 0.5), 0.0, view.y - height)
+	return Rect2(0, top, view.x, height)
+
+
+func hud_frame() -> Rect2:
+	var center := get_global_transform_with_canvas() * focus()
+	return combat_frame(get_viewport_rect().size, center.y)
 
 
 func field_lookahead(half_width: float) -> float:

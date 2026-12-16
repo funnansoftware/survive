@@ -3,6 +3,7 @@ extends RefCounted
 const Initiative := preload("res://world/initiative_hud.gd")
 const Dice := preload("res://world/roll_display.gd")
 const Encounter := preload("res://world/encounter.gd")
+const BattleHUD := preload("res://world/encounter_hud.gd")
 const Sheet := preload("res://world/fighter_sheet.gd")
 const Portraits := preload("res://world/party_portraits.gd")
 const Rolls := preload("res://tests/fighter_rules.gd").Scripted
@@ -66,7 +67,7 @@ static func _test_initiative(check: Callable) -> void:
 	check.call(Initiative.health_width(0, 13) == 0 and Initiative.health_width(13, 13) == Initiative.BAR_WIDTH
 		and Initiative.health_width(7, 13) == 52, "The enemy bar tracks remaining HP.")
 	for active in [true, false]:
-		var well := Initiative.slot(480, 0, 2, active).grow(-Portraits.INSET)
+		var well := Initiative.slot(Rect2(0, 0, 480, 270), 0, 2, active).grow(-Portraits.INSET)
 		var height := int(well.size.y)
 		check.call(Portraits.fill_height(6, 12, height) == height / 2
 			and Portraits.fill_height(4, 13, height) == (17 if active else 12),
@@ -75,15 +76,46 @@ static func _test_initiative(check: Callable) -> void:
 			and Portraits.fill_height(12, 12, height) == 0,
 			"Defeat fills the portrait and full healing clears it.")
 	for width in [270, 480, 641]:
-		var left := Initiative.slot(width, 0, 2, true)
-		var right := Initiative.slot(width, 1, 2, false)
-		var later := Initiative.slot(width, 1, 2, true)
+		var frame := Rect2(0, 0, width, 270)
+		var left := Initiative.slot(frame, 0, 2, true)
+		var right := Initiative.slot(frame, 1, 2, false)
+		var later := Initiative.slot(frame, 1, 2, true)
 		check.call(left.size.x > right.size.x and right.get_center() == later.get_center()
 			and not left.intersects(later) and left.position == left.position.floor(),
 			"Enlarge the active portrait in its slot without crowding its neighbor.")
 		check.call(absf(left.get_center().x + right.get_center().x - width) <= 1
-			and left.end.y + Initiative.ARROW.size.y < Initiative.CLEARANCE,
+			and left.end.y + Initiative.ARROW.size.y < Initiative.bottom(frame),
 			"Center the order on both phone orientations with room for the arrow and HP.")
+
+
+static func _test_combat_frame(check: Callable) -> void:
+	var landscape := Vector2(480, 270)
+	check.call(Encounter.camera_offset(landscape.y) == 0
+		and Encounter.combat_frame(landscape, 135) == Rect2(Vector2.ZERO, landscape),
+		"The compact landscape layout keeps the full viewport.")
+	var gap := -1.0
+	for view in [Vector2(270, 480), Vector2(270, 599), Vector2(270, 630), Vector2(360, 480)]:
+		var focus_y: float = view.y * 0.5 + Encounter.camera_offset(view.y)
+		var frame := Encounter.combat_frame(view, focus_y)
+		var actions := BattleHUD.action_area(view)
+		var bar_bottom := Initiative.bottom(frame)
+		if gap < 0:
+			gap = actions.position.y - bar_bottom
+		check.call(actions.end.y == view.y - 2 and actions.position.y - bar_bottom == gap
+			and frame.position.y > 0 and frame.position == frame.position.floor(),
+			"Anchor the buttons at the bottom and keep the same gap to the health bar on tall phones.")
+		var board := Rect2(frame.get_center() - Vector2(117, 56), Vector2(234, 130))
+		var top_feet := board.position.y + Encounter.CELL / 2
+		check.call(top_feet - 36 - Dice.CELL - Dice.RISE >= bar_bottom and board.end.y < actions.position.y,
+			"Leave room above the top row for a full roll and below the last row for taps.")
+		for i in 4:
+			var card := Portraits.slot(frame.size, i, 4, true)
+			card.position += frame.position
+			check.call(not card.intersects(board) and not card.intersects(actions)
+				and card.position.y >= bar_bottom, "Party portraits must clear the grid and both HUD rows.")
+	var clipped := Encounter.combat_frame(Vector2(270, 630), 350)
+	check.call(clipped.get_center().y == 350 and Initiative.bottom(clipped) < 350 - 114,
+		"The header follows the grid up when the camera reaches the north edge.")
 
 
 static func _test_layout(check: Callable) -> void:
@@ -148,6 +180,7 @@ static func run(tree, field, check: Callable) -> void:
 	var back_quits: bool = tree.quit_on_go_back
 	_test_dice(check)
 	_test_initiative(check)
+	_test_combat_frame(check)
 	_test_layout(check)
 	_test_party(field, check)
 	_tap(field, hud._portrait().get_center())
@@ -272,9 +305,9 @@ static func _test_turn(field, check: Callable) -> void:
 	if duel == null:
 		return
 	var feet: int = duel.feet
-	var width: float = field.get_viewport_rect().size.x
-	var first := Initiative.slot(width, 0, 2, true)
-	var second := Initiative.slot(width, 1, 2, false)
+	var frame: Rect2 = encounter.hud_frame()
+	var first := Initiative.slot(frame, 0, 2, true)
+	var second := Initiative.slot(frame, 1, 2, false)
 	var hint: String = encounter.hint
 	_tap(field, second.get_center())
 	check.call(not hud.open and encounter.hint == hint and duel.action and not encounter.locked,
@@ -363,7 +396,7 @@ static func _test_pursuit(tree, field, check: Callable) -> void:
 		and encounter.duel.player_turn and encounter.duel.adjacent() and encounter.rules.rolls.is_empty(),
 		"An exposed fighter enters combat directly and the boar takes its opening turn.")
 	check.call(encounter.duel.turn_index == 1, "The Fighter acts second when the boar wins.")
-	var slot := Initiative.slot(field.get_viewport_rect().size.x, 1, 2, true)
+	var slot := Initiative.slot(encounter.hud_frame(), 1, 2, true)
 	_tap(field, slot.get_center())
 	check.call(field.hud.open and field.hud.sheet_member == 0, "Sheet taps follow the Fighter into slot two.")
 	_pad(field, JOY_BUTTON_B)

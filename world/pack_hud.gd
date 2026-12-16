@@ -221,7 +221,10 @@ func _sneak_rect() -> Rect2:
 
 
 func _portrait(index := 0) -> Rect2:
-	return Portraits.slot(get_viewport_rect().size, index, encounter.party.size(), encounter.active)
+	var frame: Rect2 = encounter.hud_frame() if encounter.active else get_viewport_rect()
+	var slot := Portraits.slot(frame.size, index, encounter.party.size(), encounter.active)
+	slot.position += frame.position
+	return slot
 
 
 func _portrait_at(point: Vector2) -> int:
