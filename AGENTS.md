@@ -18,13 +18,21 @@ Godot must be on `PATH`, or `GODOT_EXE` must point to the editor binary.
 
 ```sh
 python3 tools/ci.py test                 # import, start the main scene, run Python tests and tests/run.gd
-python3 tools/ci.py package <target>     # target: linux | windows | macos | web | steam
+python3 tools/ci.py package <target>     # target: android | linux | windows | macos | web | steam
 python3 -m unittest discover -s tests -p "test_*.py"   # Python tests only, no Godot needed
 ```
 
 - Packages are written to `dist/<target>/`.
 - Godot can print `ERROR:` lines and still exit with status 0. `tools/ci.py` treats any `ERROR:` line as a failure, so don't bypass it with a bare `godot` command when checking work.
 - Each target has a workflow in `.github/workflows/`, and all of them call `package.yml`. `.github/actions/setup-godot/install.py` installs the engine for CI and for the dev containers.
+
+## Android previews for feedback
+
+Whenever a game change is ready for feedback, include a direct download link to a signed, installable APK of that revision so the user can test it on their phone before merging.
+
+- Run `python3 tools/ci.py test` and `python3 tools/ci.py package android`, or use a successful Android workflow run for the same commit.
+- Extract `survive.apk` from the package or workflow artifact, verify its signature with `apksigner verify`, and share the APK itself. Identify the commit and mention any installation conflicts with earlier previews.
+- If the build or verification fails, report the blocker and avoid presenting an older APK as the current preview.
 
 ## Agent skills
 
