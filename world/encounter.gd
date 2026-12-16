@@ -18,7 +18,11 @@ enum Action { ATTACK, DODGE, WIND, END, FLEE }
 
 signal animation_finished
 
-var rules := Fighter.new(randi())
+var party: Array[Fighter] = [Fighter.new(randi())]
+# The lead Fighter is the only combatant in the current encounter.
+var rules: Fighter:
+	get: return party[0]
+	set(value): party[0] = value
 var duel: Duel
 var mode := Mode.FIELD
 var active: bool:

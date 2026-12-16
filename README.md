@@ -42,7 +42,9 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 
 ## The Fighter and the west fence
 
-Tap the yellow hood beside the health bar to inspect your level 1 Fighter. **Fighter** shows your current stats, saving throws and remaining Second Wind uses. **Skills** shows all 18 skill bonuses, with trained skills highlighted. **Guide** has quick controls and the SRD credit.
+Tap the framed portrait on the left to inspect your level 1 Fighter. The red fill shows remaining health, with current and maximum HP underneath. The portrait stays on the left in either handedness mode. On narrow screens it moves above the combat grid so every tile stays accessible.
+
+**Fighter** shows your current stats, saving throws and remaining Second Wind uses. **Skills** shows all 18 skill bonuses, with trained skills highlighted. **Guide** has quick controls and the SRD credit.
 
 Walk left from the crossroads and follow the split hoofprints past the reeds. A Wisdom (Survival) check against DC 12 automatically reads the trail. On success you find cover and roll your DC 15 Dexterity (Stealth) check with Advantage if you **Sneak**. **Back away** returns to exploration. **Fight** or a failed sneak starts initiative on the same stretch of road.
 

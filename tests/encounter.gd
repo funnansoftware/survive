@@ -2,6 +2,7 @@ extends RefCounted
 ## Exercise the live field, including the turn animations and the return to exploration.
 const Encounter := preload("res://world/encounter.gd")
 const Sheet := preload("res://world/fighter_sheet.gd")
+const Portraits := preload("res://world/party_portraits.gd")
 const Rolls := preload("res://tests/fighter_rules.gd").Scripted
 const ENTRY := Vector2(577, 450)
 
@@ -37,12 +38,70 @@ static func _return_to_trail(field) -> void:
 	field.encounter.advance(0.2)
 
 
+static func _test_layout(check: Callable) -> void:
+	var full := Portraits.WELL_HEIGHT
+	check.call(Portraits.fill_height(12, 12) == full and Portraits.fill_height(6, 12) * 2 == full
+		and Portraits.fill_height(1, 12) > 0 and Portraits.fill_height(0, 12) == 0,
+		"HP shades the frame from empty to full, including a visible final hit point.")
+	for view in [Vector2(480, 270), Vector2(270, 480), Vector2(360, 480), Vector2(640, 360)]:
+		for active in [true, false]:
+			var previous: Array[Rect2] = []
+			for i in 4:
+				var card := Portraits.slot(view, i, 4, active)
+				check.call(Rect2(Vector2.ZERO, view).encloses(card) and card.position.x < view.x / 2
+					and card.position == card.position.floor(), "Party cards stay on the left on whole pixels.")
+				for other in previous:
+					check.call(not card.intersects(other), "Party portraits must not overlap.")
+				if active:
+					var board := Rect2(view / 2 - Vector2(117, 62), Vector2(234, 130))
+					check.call(not card.intersects(board), "Portraits cannot intercept movement tiles.")
+				previous.append(card)
+	var first := Portraits.slot(Vector2(270, 480), 0, 4, false)
+	for i in range(1, 4):
+		var slot := Portraits.slot(Vector2(270, 480), i, 4, false)
+		check.call(slot.position == first.position + Vector2.DOWN * i * Portraits.STEP,
+			"Evenly space the four portraits when a single column fits.")
+
+
+static func _test_party(field, check: Callable) -> void:
+	var hud = field.hud
+	var controls = field.controls
+	var screen: Rect2 = field.get_viewport_rect()
+	var center := screen.get_center()
+	var was_touch: bool = controls.touch_device
+	var was_left: bool = hud.settings.left_handed
+	controls.touch_device = true
+	hud.settings.left_handed = false
+	var solo: Rect2 = hud._portrait()
+	check.call(screen.encloses(solo) and solo.end.x < center.x and solo.end.y <= center.y
+		and not solo.intersects(hud._goal_rect()) and solo.end.y <= controls.stick_home().y - controls.RADIUS,
+		"The solo portrait fits above the left midpoint, clear of the task and joystick.")
+	hud.settings.left_handed = true
+	check.call(hud._portrait() == solo, "The party stays on the left when controls swap sides.")
+	hud.settings.left_handed = was_left
+	controls.touch_device = was_touch
+
+	field.encounter.party.append(Rolls.new([]))
+	var upper: Rect2 = hud._portrait(0)
+	var lower: Rect2 = hud._portrait(1)
+	check.call(upper.size == lower.size and upper.position.x == lower.position.x
+		and upper.end.y <= center.y and lower.position.y >= center.y
+		and upper.end.y + lower.position.y == center.y * 2,
+		"Two party portraits form equal slots mirrored across the vertical midpoint.")
+	_tap(field, lower.get_center())
+	check.call(hud.open and hud.sheet_member == 1, "The lower portrait opens the second member's sheet.")
+	_pad(field, JOY_BUTTON_B)
+	field.encounter.party.pop_back()
+
+
 static func run(tree, field, check: Callable) -> void:
 	var hud = field.hud
 	var encounter = field.encounter
 	var back_quits: bool = tree.quit_on_go_back
+	_test_layout(check)
+	_test_party(field, check)
 	_tap(field, hud._portrait().get_center())
-	check.call(hud.open and hud.sheet_page == 0, "The portrait opens the fighter sheet.")
+	check.call(hud.open and hud.sheet_member == 0 and hud.sheet_page == 0, "The portrait opens the fighter sheet.")
 	_tap(field, Sheet.tab(hud, 1).get_center())
 	check.call(hud.sheet_page == 1, "The Skills tab opens from the fighter sheet.")
 	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -65,6 +124,12 @@ static func run(tree, field, check: Callable) -> void:
 		"Winning initiative gives the fighter the first turn.")
 	if duel == null:
 		return
+	var feet: int = duel.feet
+	_tap(field, hud._portrait().get_center())
+	check.call(hud.open and hud.sheet_member == 0, "The portrait opens the fighter sheet during a turn.")
+	_pad(field, JOY_BUTTON_B)
+	check.call(not hud.open and duel.feet == feet and not encounter.locked,
+		"Inspecting the fighter in combat must not start a move or spend movement.")
 	_pad(field, JOY_BUTTON_BACK)
 	check.call(hud.open, "The character sheet stays accessible in combat.")
 	_pad(field, JOY_BUTTON_B)

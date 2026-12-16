@@ -15,6 +15,7 @@ const LEFT_VINES := Rect2(292, 108, 32, 42)
 const RIGHT_VINES := Rect2(324, 108, 32, 42)
 const Settings := preload("res://world/settings.gd")
 const FighterSheet := preload("res://world/fighter_sheet.gd")
+const Portraits := preload("res://world/party_portraits.gd")
 const BattleHUD := preload("res://world/encounter_hud.gd")
 const FIGHTER_ICONS := preload("res://art/ui/fighter.png")
 const SETTINGS_ICONS := preload("res://art/ui/settings.png")
@@ -72,6 +73,7 @@ var settings := Settings.new()
 var encounter: Node2D
 var battle: BattleHUD
 var sheet_page := 0
+var sheet_member := 0
 var _menu := Menu.NONE
 var _settings_row := 0
 var _pointer := FREE
@@ -188,9 +190,15 @@ func _bag_button() -> Rect2:
 	return _corner_button(get_viewport_rect().size.y - 32)
 
 
-func _portrait() -> Rect2:
-	var x := 55.0 if left_handed else get_viewport_rect().size.x - 137
-	return Rect2(x, 7, 82, 40)
+func _portrait(index := 0) -> Rect2:
+	return Portraits.slot(get_viewport_rect().size, index, encounter.party.size(), encounter.active)
+
+
+func _portrait_at(point: Vector2) -> int:
+	for i in encounter.party.size():
+		if _portrait(i).has_point(point):
+			return i
+	return -1
 
 
 func _panel() -> Rect2:
@@ -209,13 +217,14 @@ func _swatch(index: int) -> Rect2:
 	return Rect2(_panel().position + Vector2(64 + index * 28, 198), Vector2(28, 28))
 
 
-func toggle(menu := Menu.PACK) -> void:
+func toggle(menu := Menu.PACK, member := 0) -> void:
 	if _field.busy:
 		return
 	_finish_slider()
 	_menu = Menu.NONE if open else menu
 	_settings_row = 0
 	sheet_page = 0
+	sheet_member = member
 	if open:
 		_back_quits = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false if open else _back_quits
@@ -271,8 +280,6 @@ func _tap(point: Vector2) -> bool:
 		return true
 	if _settings_button().grow(2).has_point(point):
 		toggle(Menu.SETTINGS)
-	elif _portrait().has_point(point):
-		toggle(Menu.SHEET)
 	elif _bag_button().grow(2).has_point(point):
 		toggle()
 	elif not _field.repaired and _goal_rect().has_point(point):
@@ -415,11 +422,14 @@ func handle(event: InputEvent) -> bool:
 			sheet_page = posmod(sheet_page + (-1 if previous else 1), FighterSheet.TABS.size())
 			queue_redraw()
 		return true
+	if not open and (sheet_key or tapped):
+		var member := 0 if sheet_key else _portrait_at(event.position)
+		if member >= 0:
+			if not encounter.locked:
+				toggle(Menu.SHEET, member)
+			return true
 	if not open and encounter.active:
 		battle.handle(event, key, pad, tapped)
-		return true
-	if not open and sheet_key:
-		toggle(Menu.SHEET)
 		return true
 	if tapped:
 		return _tap(event.position)
@@ -479,6 +489,11 @@ func _draw_pickups() -> void:
 	var camera := _field.get_global_transform_with_canvas()
 	for pickup in _pickups:
 		var center := pickup.position(camera, get_viewport_rect().size.x)
+		# Keep loot readable near the west edge when the camera can no longer follow.
+		for i in encounter.party.size():
+			var slot := _portrait(i).grow_individual(17, 9, 17, 9)
+			if slot.has_point(center):
+				center.x = slot.end.x
 		var label := "+%d" % pickup.amount
 		var alpha := pickup.opacity()
 		var baseline := center + Vector2(-15, 3)
@@ -507,6 +522,8 @@ func _draw() -> void:
 	if open:
 		_draw_menu()
 		return
+	for i in encounter.party.size():
+		Portraits.draw(self, _portrait(i), encounter.party[i])
 	if encounter.active:
 		battle.draw()
 		return
@@ -516,7 +533,6 @@ func _draw() -> void:
 		_draw_goal()
 	_draw_corner(_settings_button(), true)
 	_draw_corner(_bag_button(), false)
-	battle.portrait(_portrait(), encounter.rules.hp, encounter.rules.MAX_HP)
 	if _seconds > 0:
 		var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 36
 		var r := Rect2(floorf((get_viewport_rect().size.x - width) / 2), 62, width, 26)
@@ -579,7 +595,7 @@ func _draw_menu() -> void:
 	if settings_open:
 		_draw_settings(p)
 	elif _menu == Menu.SHEET:
-		FighterSheet.draw(self, encounter.rules, sheet_page)
+		FighterSheet.draw(self, encounter.party[sheet_member], sheet_page)
 	else:
 		_draw_pack(p)
 

@@ -71,10 +71,6 @@ func handle(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
 	if trail.locked:
 		return
 	var fight := trail.mode == Encounter.Mode.FIGHT
-	var sheet_key := key == KEY_F or pad == JOY_BUTTON_BACK
-	if fight and (sheet_key or (tapped and Rect2(_area().position.x, 4, 84, 32).has_point(event.position))):
-		hud.toggle(hud.Menu.SHEET)
-		return
 	if tapped:
 		for i in _buttons().size():
 			if button(i).grow(1).has_point(event.position):
@@ -144,16 +140,6 @@ func _bar(origin: Vector2, width: int, value: int, maximum: int) -> void:
 		hud.draw_rect(Rect2(origin + Vector2.ONE, Vector2(fill, 2)), Color("ff8265"))
 
 
-func portrait(rect: Rect2, hp: int, limit: int) -> void:
-	var p := rect.position
-	hud._fighter_icon(0, p + Vector2(14, 21))
-	var label := "Fighter"
-	if hud._device == hud.Device.KEYS:
-		label = "Fighter  F"
-	hud._text(p + Vector2(30, 9), label, hud.PAPER)
-	_bar(p + Vector2(30, 23), 48, hp, limit)
-
-
 func _middle(rect: Rect2, text: String, color: Color) -> void:
 	var size: Vector2 = hud.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 	hud._panel_text(rect.get_center() - size * 0.5, text, color)
@@ -164,14 +150,14 @@ func _health(top: Rect2) -> void:
 	var duel := trail.duel
 	var p := top.position
 	var right := Vector2(top.end.x - 86, p.y)
-	hud._fighter_icon(0, p + Vector2(18, 17))
-	hud._panel_text(p + Vector2(35, 6), "HP %d/%d" % [rules.hp, rules.MAX_HP], hud._colors.body)
-	_bar(p + Vector2(35, 20), 48, rules.hp, rules.MAX_HP)
+	hud._fighter_icon(4, p + Vector2(17, 17))
+	hud._panel_text(p + Vector2(31, 5), "Round %d" % duel.round_number, hud._colors.heading)
+	hud._panel_text(p + Vector2(31, 17), "%d ft left" % duel.feet, hud._colors.body)
 	hud.draw_texture_rect_region(Boar, Rect2(right + Vector2(46, 1), Vector2(-38, 30)), Rect2(5, 2, 38, 30))
 	hud._panel_text(right + Vector2(1, 6), "HP %d/%d" % [rules.boar_hp, rules.BOAR_HP], hud._colors.body)
 	_bar(right + Vector2(1, 20), 46, rules.boar_hp, rules.BOAR_HP)
 	var status := "Your turn" if duel.player_turn else "Boar's turn"
-	var detail := "R%d   %d ft" % [duel.round_number, duel.feet]
+	var detail := "Action ready" if duel.action else "Action spent"
 	var middle := Rect2(p + Vector2(85, 4), Vector2(top.size.x - 170, 12))
 	_middle(middle, status, hud._colors.heading)
 	middle.position.y += 12
@@ -188,7 +174,7 @@ func draw() -> void:
 		_health(top)
 	else:
 		var title := "Wild boar   •   West fence" if trail.mode == Encounter.Mode.TRAIL else trail.result
-		hud._fighter_icon(6 if trail.mode == Encounter.Mode.TRAIL else 0, top.position + Vector2(21, 16))
+		hud._fighter_icon(6, top.position + Vector2(21, 16))
 		_middle(Rect2(top.position + Vector2(0, 5), Vector2(top.size.x, 21)), title, hud._colors.heading)
 	hud.draw_rect(Rect2(top.position + Vector2(10, 31), Vector2(top.size.x - 20, 1)), hud._colors.line)
 	hud._fighter_icon(7, top.position + Vector2(17, 41))
