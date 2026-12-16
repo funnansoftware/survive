@@ -4,6 +4,7 @@ const TREES := [
 	preload("res://art/grove/tree1.png"),
 	preload("res://art/grove/tree2.png"),
 	preload("res://art/grove/tree3.png"),
+	preload("res://art/grove/tree4.png"),
 ]
 const BUSHES := [preload("res://art/grove/bush1.png"), preload("res://art/grove/bush2.png")]
 const FENCES := [
@@ -39,6 +40,13 @@ const GROVE := [
 	Vector2(1073,815), Vector2(1340,662), Vector2(1393,585), Vector2(1277,569),
 	Vector2(1251,520), Vector2(1379,490), Vector2(1305,291), Vector2(1380,245),
 ]
+# Trees that have begun shedding, mostly on the outer edges of stands.
+const SPARSE := [
+	Vector2(522,409), Vector2(849,367), Vector2(900,631), Vector2(580,620),
+	Vector2(101,139), Vector2(357,347), Vector2(145,345), Vector2(658,136),
+	Vector2(996,171), Vector2(1173,246), Vector2(150,534), Vector2(331,762),
+	Vector2(1060,535), Vector2(1039,728), Vector2(1340,662), Vector2(1305,291),
+]
 const LANTERNS := [
 	Vector2(629,389), Vector2(1120,403), Vector2(542,163),
 	Vector2(263,430), Vector2(722,630), Vector2(1207,720), Vector2(139,769),
@@ -50,6 +58,7 @@ const RAILS := [
 	Vector2(135,696), Vector2(1291,719), Vector2(1378,720),
 ]
 
+const LeafLitter := preload("res://world/leaf_litter.gd")
 const Plant := preload("res://world/plant.gd")
 
 var _plants: Array[Plant] = []
@@ -66,7 +75,8 @@ var _shadow: Texture2D
 var _clock := 0.0
 
 
-func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial) -> void:
+func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial,
+		litter: LeafLitter) -> void:
 	_actors = actors
 	_player = actors.get_node("Player")
 	_mirrors = mirrors
@@ -78,11 +88,18 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial) 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 347
 	_canopy.shader = preload("res://world/canopy.gdshader")
+	var water := preload("res://art/field/water.png").get_image()
+	var mud := preload("res://art/field/mud.png").get_image()
+	litter.populate(GROVE, SPARSE, water, mud)
 	for point: Vector2 in GROVE:
+		# Keep the seeded draws stable for the surrounding bushes and grasses.
 		var style := rng.randi_range(0, 2)
+		var sparse := point in SPARSE
+		if sparse:
+			style = 3
 		var tree := _prop(TREES[style], point, Vector2(20, 10), rng.randf() < 0.3)
 		tree.material = _canopy
-		shadow(self, point + Vector2(7, -2), 47, 13)
+		shadow(self, point + Vector2(7, -2), 35 if sparse else 47, 13)
 		shadow(self, point, 22, 6)
 		for side in [-1, 1]:
 			var base := point + Vector2(rng.randi_range(18, 34) * side, rng.randi_range(-12, 5))
@@ -106,10 +123,10 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial) 
 		halo.position = Vector2(19, -33)
 		lamp.add_child(halo)
 		_lights.append(halo)
-	_grow_plants(rng)
+	_grow_plants(rng, water, mud)
 
 
-func _grow_plants(rng: RandomNumberGenerator) -> void:
+func _grow_plants(rng: RandomNumberGenerator, water: Image, mud: Image) -> void:
 	_wind.shader = preload("res://world/wind.gdshader")
 	# A passable bank west of the crossroads.
 	_plant(REEDS[0], Vector2(598, 467))
@@ -123,8 +140,6 @@ func _grow_plants(rng: RandomNumberGenerator) -> void:
 	_plant(REEDS[0], Vector2(777, 431))
 
 	# Reeds grow on the far banks of pools, keeping the walking surface visible.
-	var water := preload("res://art/field/water.png").get_image()
-	var mud := preload("res://art/field/mud.png").get_image()
 	for i in 5200:
 		var x := rng.randi_range(12, water.get_width()-13)
 		var y := rng.randi_range(22, water.get_height()-13)

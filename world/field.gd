@@ -29,7 +29,7 @@ func _ready() -> void:
 	var mirror := ShaderMaterial.new()
 	mirror.shader = preload("res://world/reflection.gdshader")
 	mirror.set_shader_parameter("water", WATER)
-	$Scenery.populate($Actors, $Reflections, mirror)
+	$Scenery.populate($Actors, $Reflections, mirror, $LeafLitter)
 	$Reflections.add_child(reflection)
 	reflection.material = mirror
 	reflection.scale.y = -0.84

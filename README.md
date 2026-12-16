@@ -10,6 +10,8 @@ The first playable scene is an exploration prototype. Walk east from the crossro
 - Use WASD, arrow keys, a controller’s left stick or D-pad.
 - Tap the speaker or press M to toggle ambience and footsteps.
 
+Look for the open, olive-colored trees beside the fences. Fallen leaves collect around their roots and trail onto the road. The trees fade just around the traveller when you pass behind them.
+
 The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for splashes, ripples and reflections. The matching `mud.png` and `meadow.png` control boot impressions and plant placement. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
 
 ## Gathering and the field pack
@@ -40,7 +42,7 @@ godot --headless --path . --import
 godot --headless --path . --script tools/art/export_sprites.gd
 ```
 
-The checked-in sheets are ready to use. To rebuild one, run its generator below and repeat the import before exporting. Regenerating overwrites edits to that sheet and its resource. The scenery generator reads the imported field and grove sprites. The terrain generator uses NumPy, Pillow and SciPy.
+The checked-in sheets are ready to use. To rebuild one, run its generator below and repeat the import before exporting. Regenerating overwrites edits to that sheet and its resource. Run `python3 tools/art/grove.py` with Pillow to redraw the trees and bushes, or `godot --headless --path . --script tools/art/leaves.gd` for the fallen leaves. Import these sprites before running the scenery generator. The terrain generator uses NumPy, Pillow and SciPy.
 
 ```sh
 godot --headless --path . --script tools/art/traveller.gd

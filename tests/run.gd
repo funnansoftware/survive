@@ -21,6 +21,7 @@ func _run() -> void:
 	root.add_child(field)
 	await physics_frame
 	_check_art(field)
+	_check_grove(field)
 	var spawn: Vector2 = field.player.position
 	var start_camera: Vector2 = field.camera.position
 	check(not field.rain.is_wet(spawn), "Spawn on the dry path.")
@@ -197,7 +198,7 @@ func _check_art(field) -> void:
 		names[prop] = true
 		var solid := prop.begins_with("tree") or prop.begins_with("rail") or prop == "lantern"
 		check(tile.get_collision_polygons_count(0) == int(solid), "Collision for " + prop)
-	check(names.size() == 15, "All scenery variants should be paintable.")
+	check(names.size() == 20, "All scenery variants should be paintable.")
 	var terrain: TileSet = sample.get_node("Grass").tile_set
 	var brush := TileMapLayer.new()
 	brush.tile_set = terrain
@@ -212,6 +213,47 @@ func _check_art(field) -> void:
 			"Connect L-shaped terrain without filling its inside corner.")
 	brush.free()
 	sample.free()
+
+
+func _check_grove(field) -> void:
+	var scenery = field.get_node("Scenery")
+	var trees := {}
+	var variants := {}
+	for actor in field.get_node("Actors").get_children():
+		if actor is Sprite2D and actor.texture in scenery.TREES:
+			trees[actor.position] = actor
+			variants[actor.texture] = true
+	check(trees.size() == scenery.GROVE.size() and variants.size() == 4,
+		"The field should use all four tree silhouettes at the established roots.")
+	for mirror in field.get_node("Reflections").get_children():
+		if mirror is Sprite2D and mirror.position in trees:
+			var tree: Sprite2D = trees[mirror.position]
+			check(tree.texture == mirror.texture and tree.flip_h == mirror.flip_h and
+				tree.offset == mirror.offset, "Reflected boughs should match the tree above them.")
+			trees.erase(mirror.position)
+	check(trees.is_empty(), "Every tree casts a reflection.")
+
+	var litter = field.get_node("LeafLitter")
+	check(litter.get_index() < field.tracks.get_index(), "Boot prints belong above fallen leaves.")
+	var leaves: Image = litter.ATLAS.get_image()
+	for cell in litter._patches.size():
+		var patches: Array = litter._patches[cell]
+		check(not patches.is_empty(), "Each leaf scatter should appear in the field.")
+		var tile := leaves.get_region(Rect2i(cell * 32, 0, 32, 32))
+		var pixels: Array[Vector2] = []
+		for y in tile.get_height():
+			for x in tile.get_width():
+				if tile.get_pixel(x, y).a > 0:
+					pixels.append(Vector2(x, y))
+		check(not pixels.is_empty(), "Every leaf tile has artwork.")
+		for patch: Rect2 in patches:
+			for pixel in pixels:
+				if patch.size.x < 0:
+					pixel.x = tile.get_width() - 1 - pixel.x
+				var p := patch.position + pixel
+				if field.rain.is_wet(p) or field.tracks.is_mud(p):
+					check(false, "Leaf litter covers water or soft mud at %s." % p)
+					return
 
 
 func _test_stacks() -> void:
