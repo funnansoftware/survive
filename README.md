@@ -16,7 +16,9 @@ The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape
 
 ## Gathering and the field pack
 
-Pick up the stick by your boots, then follow the road west for more. Gather cattails along the banks. Take **three sticks and two cattails** to the gap in the fence by the west sign. Stand just above or below the gap and choose **Mend**. The repair uses those supplies and closes the gap. Tap the task in the upper left for a hint.
+A gold arrow marks the nearest item in reach. Tap anywhere in the field to gather it, even with a second finger while steering. Dragging and releasing only moves the traveller.
+
+Pick up the stick by your boots, then follow the road west for more. Gather cattails along the banks. Take **three sticks and two cattails** to the gap in the fence by the west sign. Stand just above or below the gap and use the same action to mend it. The repair uses those supplies and closes the gap. Tap the task in the upper left for a hint.
 
 The pack holds eight stacks of up to four items each. You can also collect stones, mushrooms and berries. Put down a stack to free a slot and pick it up again later. The icon and quantity rise and fade at the pickup location. Restarting the game resets the pack, the field and the fence.
 
@@ -24,7 +26,7 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 
 | Action | Touch or mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
-| Gather, pick up or mend | Tap the highlighted object or the action button | E or Space | A |
+| Gather, pick up or mend | Tap or click anywhere in the field | E or Space | A |
 | Open the pack | Tap the backpack | I or Tab | Y |
 | Select a slot | Tap the slot | WASD or arrows | D-pad |
 | Put down a stack | Tap Put down | Q | X |

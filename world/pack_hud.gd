@@ -93,7 +93,6 @@ func setup(gathering: Gathering, controls) -> void:
 	_device = Device.TOUCH if controls.touch_device else Device.KEYS
 	gathering.notice.connect(_notify)
 	gathering.collected.connect(_collected)
-	gathering.focus_changed.connect(queue_redraw)
 	gathering.pack.changed.connect(queue_redraw)
 	get_viewport().size_changed.connect(queue_redraw)
 	queue_redraw()
@@ -153,10 +152,6 @@ func _process(delta: float) -> void:
 
 func _bag_button() -> Rect2:
 	return Rect2(get_viewport_rect().size.x - 79, 6, 35, 35)
-
-
-func _action_button() -> Rect2:
-	return Rect2(get_viewport_rect().size - Vector2(113, 65), Vector2(99, 40))
 
 
 func _panel() -> Rect2:
@@ -224,8 +219,6 @@ func _tap(point: Vector2) -> bool:
 					queue_redraw()
 					break
 		return true
-	if _field.busy and _action_button().grow(3).has_point(point):
-		return true
 	if _bag_button().grow(2).has_point(point):
 		toggle()
 	elif not _field.repaired and GOAL.has_point(point):
@@ -235,9 +228,6 @@ func _tap(point: Vector2) -> bool:
 			_notify("Follow the path west for sticks", Pack.Item.STICK)
 		else:
 			_notify("Cut cattails along the banks", Pack.Item.CATTAIL)
-	elif _field.target and (_action_button().grow(3).has_point(point) or
-			point.distance_to(_field.target.sprite.get_global_transform_with_canvas().origin - Vector2(0, 10)) < 15):
-		_field.interact()
 	else:
 		return false
 	return true
@@ -290,9 +280,6 @@ func handle(event: InputEvent) -> bool:
 		else:
 			return true
 		queue_redraw()
-		return true
-	if key in [KEY_E, KEY_SPACE] or pad == JOY_BUTTON_A:
-		_field.interact()
 		return true
 	return false
 
@@ -366,8 +353,6 @@ func _draw() -> void:
 		var keycap := Rect2(bag.end - Vector2(9, 9), Vector2(14, 14))
 		_box(keycap, Frame.POCKET)
 		_center(keycap, shortcut, _colors.accent)
-	if _field.target and not _field.busy:
-		_draw_action()
 	if _seconds > 0:
 		var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 36
 		var r := Rect2(floorf((get_viewport_rect().size.x - width) / 2), 62, width, 26)
@@ -393,22 +378,6 @@ func _draw_goal() -> void:
 		_panel_text(p + Vector2(x + 12, 21), "%d/%d" % [mini(n, needed), needed],
 			_colors.ready if n >= needed else _colors.body)
 		x += 49
-
-
-func _draw_action() -> void:
-	var r := _action_button().grow_individual(-5, -3, -5, -3)
-	var item := _field.target.item
-	var repair := item == Gathering.HAMMER
-	var verb := "Mend" if repair else ("Pick up" if _field.target.dropped else "Gather")
-	var label: String = "Fence" if repair else Pack.NAMES[item]
-	if _field.target.dropped:
-		label += " ×%d" % _field.target.amount
-	var key := _hint("E  ", "A  ")
-	_box(r, Frame.BUTTON)
-	_vines(r, ACTION_VINES)
-	_image(item, r.position + Vector2(14, 17), true)
-	_text(r.position + Vector2(25, 6), key + verb, _colors.accent)
-	_text(r.position + Vector2(25, 18), label)
 
 
 func _draw_pack() -> void:

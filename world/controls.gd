@@ -1,8 +1,11 @@
 extends Node2D
 ## A floating stick under the first finger, also usable with a mouse.
 signal mute_changed(muted: bool)
+signal interact_requested
 
 const RADIUS := 30.0
+const DEAD_ZONE := 3.0
+const TAP_MS := 400
 const MOUSE := -2
 const FREE := -1
 @onready var hud := $"../Pack"
@@ -11,6 +14,10 @@ var origin := Vector2.ZERO
 var stick := Vector2.ZERO
 var muted := false
 var touch_device := false
+# The steering finger can stay down while another finger taps.
+var _tap_id := FREE
+var _tap_start := Vector2.ZERO
+var _tap_deadline := 0
 
 
 func _ready() -> void:
@@ -60,37 +67,58 @@ func _input(event: InputEvent) -> void:
 	if hud.handle(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
-		_toggle()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M:
+			_toggle()
+		elif event.keycode in [KEY_E, KEY_SPACE]:
+			interact_requested.emit()
+			get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A:
+		interact_requested.emit()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenTouch:
-		_contact(event.index, event.position, event.pressed and not event.canceled)
-	elif event is InputEventScreenDrag and finger == event.index:
-		_drag(event.position)
+		_contact(event.index, event.position, event.pressed, event.canceled)
+	elif event is InputEventScreenDrag:
+		_drag(event.index, event.position)
 	elif event is InputEventMouse and event.device != InputEvent.DEVICE_ID_EMULATION:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-			_contact(MOUSE, event.position, event.pressed)
+			_contact(MOUSE, event.position, event.pressed, event.canceled)
 		elif event is InputEventMouseMotion and finger == MOUSE:
-			_drag(event.position)
+			_drag(MOUSE, event.position)
 
 
-func _contact(id: int, point: Vector2, pressed: bool) -> void:
-	if pressed and point.distance_to(_speaker()) < 17:
+func _contact(id: int, point: Vector2, pressed: bool, canceled := false) -> void:
+	if not pressed or canceled:
+		var tapped := (id == _tap_id and not canceled and Time.get_ticks_msec() <= _tap_deadline
+			and point.distance_to(_tap_start) <= DEAD_ZONE)
+		_release(id)
+		if tapped:
+			interact_requested.emit()
+			get_viewport().set_input_as_handled()
+		return
+	if point.distance_to(_speaker()) < 17:
 		_toggle()
-	elif pressed and finger == FREE:
+		return
+	_tap_id = id
+	_tap_start = point
+	_tap_deadline = Time.get_ticks_msec() + TAP_MS
+	if finger == FREE:
 		finger = id
 		origin = point
 		stick = Vector2.ZERO
-	elif not pressed and finger == id:
-		_release()
-	queue_redraw()
 
 
-func _drag(point: Vector2) -> void:
+func _drag(id: int, point: Vector2) -> void:
+	# Once movement starts, returning to the origin cannot turn it into a tap.
+	if id == _tap_id and point.distance_to(_tap_start) > DEAD_ZONE:
+		_tap_id = FREE
+	if id != finger:
+		return
 	var offset := point - origin
 	# Moving the thumb beyond the radius carries the stick with it.
 	if offset.length() > RADIUS:
 		origin = point - offset.limit_length(RADIUS)
-	stick = offset.normalized() * clampf((offset.length() - 3.0) / (RADIUS - 3.0), 0.0, 1.0)
+	stick = offset.normalized() * clampf((offset.length() - DEAD_ZONE) / (RADIUS - DEAD_ZONE), 0.0, 1.0)
 	queue_redraw()
 
 
@@ -99,10 +127,13 @@ func _notification(what: int) -> void:
 		_release()
 
 
-func _release() -> void:
-	finger = FREE
-	stick = Vector2.ZERO
-	queue_redraw()
+func _release(id := FREE) -> void:
+	if id == FREE or id == _tap_id:
+		_tap_id = FREE
+	if id == FREE or id == finger:
+		finger = FREE
+		stick = Vector2.ZERO
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -123,9 +154,11 @@ func _draw() -> void:
 			draw_rect(Rect2(p + Vector2(2, 2 * side), Vector2.ONE), ink)
 			draw_rect(Rect2(p + Vector2(5, 3 * side), Vector2.ONE), ink)
 			draw_rect(Rect2(p + Vector2(4, 4 * side), Vector2.ONE), ink)
-	if touch_device or finger != FREE:
-		var center := origin.round() if finger != FREE else Vector2(54, get_viewport_rect().size.y - 53)
-		var strength := 1.0 if finger != FREE else 0.48
+	# Keep the stick in its resting place until a drag actually starts.
+	var steering := finger != FREE and finger != _tap_id
+	if touch_device or steering:
+		var center := origin.round() if steering else Vector2(54, get_viewport_rect().size.y - 53)
+		var strength := 1.0 if steering else 0.48
 		draw_circle(center, RADIUS, Color(0.04, 0.09, 0.1, 0.32 * strength))
 		draw_arc(center, RADIUS, 0, TAU, 48, Color(1, 1, 0.95, 0.48 * strength))
 		draw_circle(center + (stick * RADIUS).round(), 11, Color(1, 0.96, 0.83, 0.59 * strength))

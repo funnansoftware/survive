@@ -45,12 +45,14 @@ func _run() -> void:
 
 	# A held touch must survive a second finger and stop on release.
 	var control = field.controls
-	control._contact(0, Vector2(100, 100), true)
-	control._drag(Vector2(145, 145))
-	control._contact(1, Vector2(45, 140), true)
-	control._contact(1, Vector2(45, 140), false)
+	_touch(field, 0, Vector2(100, 100), true)
+	_drag(field, 0, Vector2(145, 145))
+	_touch(field, 1, Vector2(45, 140), true)
+	_drag(field, 1, Vector2(75, 140))
+	_touch(field, 1, Vector2(45, 140), false)
+	check(not field.gathering.busy, "A second drag should not gather the nearby cattails.")
 	check(control.movement().is_equal_approx(Vector2.ONE.normalized()), "Normalize diagonal movement.")
-	control._contact(0, Vector2(145, 145), false)
+	_touch(field, 0, Vector2(145, 145), false)
 	check(control.movement() == Vector2.ZERO, "Touch release should end movement.")
 
 	for sx in [-1, 1]:
@@ -278,14 +280,25 @@ func _pad(field, button: JoyButton) -> void:
 	field.controls._input(event)
 
 
-func _tap(field, point: Vector2) -> void:
+func _touch(field, finger: int, point: Vector2, pressed: bool, canceled := false) -> void:
 	var event := InputEventScreenTouch.new()
-	event.index = 2
+	event.index = finger
 	event.position = point
-	event.pressed = true
+	event.pressed = pressed
+	event.canceled = canceled
 	field.controls._input(event)
-	event.pressed = false
+
+
+func _drag(field, finger: int, point: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = finger
+	event.position = point
 	field.controls._input(event)
+
+
+func _tap(field, point: Vector2) -> void:
+	_touch(field, 2, point, true)
+	_touch(field, 2, point, false)
 
 
 func _frames(n: int) -> void:
@@ -309,10 +322,38 @@ func _test_gathering(field) -> void:
 	field.player.position = Vector2(720, 450)
 	await _frames(2)
 	var spawn: Vector2 = field.player.position
-	field.controls._contact(1, Vector2(60, 155), true)
-	_tap(field, hud._action_button().get_center())
-	check(field.controls.finger == 1, "Gathering with a second finger preserves the stick.")
-	field.controls._contact(1, Vector2.ZERO, false)
+	var controls = field.controls
+	_tap(field, hud.GOAL.get_center())
+	_tap(field, controls._speaker())
+	check(controls.muted and not action.busy, "Task and speaker taps stay in the HUD.")
+	_tap(field, controls._speaker())
+	_tap(field, hud._bag_button().get_center())
+	_tap(field, Vector2(5, 120))
+	check(not hud.open and not action.busy, "Closing the pack cannot collect an item.")
+
+	# The old button area must behave like the rest of the field.
+	var corner: Vector2 = field.get_viewport_rect().size - Vector2(60, 45)
+	_touch(field, 1, corner, true)
+	check(not action.busy, "A press can still become a drag.")
+	_drag(field, 1, corner + Vector2.LEFT * 20)
+	check(controls.movement().x < 0, "Allow steering from the bottom right.")
+	_drag(field, 1, corner)
+	_touch(field, 1, corner, false)
+	check(not action.busy, "Returning a drag to its origin cannot turn it into a tap.")
+	_touch(field, 1, corner, true)
+	_touch(field, 1, corner, false, true)
+	check(not action.busy and controls.finger == controls.FREE, "Cancel without gathering.")
+	_touch(field, 1, corner, true)
+	controls._tap_deadline = -1
+	_touch(field, 1, corner, false)
+	check(not action.busy, "Releasing a long hold should not gather.")
+
+	_touch(field, 1, Vector2(60, 155), true)
+	_drag(field, 1, Vector2(90, 155))
+	_tap(field, Vector2(155, 114))
+	check(action.busy and controls.finger == 1 and controls.movement().x > 0,
+		"A second finger gathers the highlighted stick while the first steers.")
+	_touch(field, 1, Vector2(90, 155), false)
 	_pad(field, JOY_BUTTON_A)
 	Input.action_press("east")
 	await _frames(14)
@@ -342,7 +383,7 @@ func _test_gathering(field) -> void:
 		"Putting down a stack leaves it within reach.")
 	_pad(field, JOY_BUTTON_A)
 	await _frames(37)
-	check(pack.count(Pack.Item.STICK) == 1, "Recover a dropped item.")
+	check(pack.count(Pack.Item.STICK) == 1, "Gamepad A recovers a dropped item.")
 
 	for point in [Vector2(662,450), Vector2(622,461), Vector2(613,458), Vector2(604,431)]:
 		field.player.position = point
@@ -355,11 +396,14 @@ func _test_gathering(field) -> void:
 	check(pack.has_materials(Pack.REPAIR), "West bank supplies the fence repair.")
 	field.player.position = Vector2(574, 397)
 	await _frames(2)
-	action.interact()
-	check(not action.busy, "Do not close the fence on the player.")
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	key.pressed = true
+	controls._input(key)
+	check(not action.busy and hud._seconds > 0, "Do not close the fence on the player.")
 	field.player.position = Vector2(574, 414)
 	await _frames(2)
-	_tap(field, hud._action_button().get_center())
+	_tap(field, Vector2(83, 135))
 	await _frames(61)
 	check(action.repaired and pack.slots.count(null) == Pack.CAPACITY,
 		"Repair once using exactly the requested materials.")
@@ -384,7 +428,7 @@ func _test_gathering(field) -> void:
 	for site in [prior, last]:
 		field.player.position = site.sprite.position
 		await _frames(2)
-		action.interact()
+		_tap(field, Vector2(145, 195))
 		await _frames(34)
 	check(hud._pickups.size() == 2 and hud._seconds <= 0, "Quick pickups rise independently.")
 	if hud._pickups.size() == 2:

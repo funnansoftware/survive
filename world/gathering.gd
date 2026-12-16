@@ -4,7 +4,6 @@ extends Node2D
 
 signal notice(message: String, icon: int)
 signal collected(item: int, amount: int, feet: Vector2)
-signal focus_changed
 
 const Pack := preload("res://world/inventory.gd")
 const ATLAS := preload("res://art/forage/items.png")
@@ -126,7 +125,6 @@ func _focus(site: Spot) -> void:
 	queue_redraw()
 	if target:
 		target.sprite.self_modulate = Color(1.32, 1.23, 1.08)
-	focus_changed.emit()
 
 
 func interact() -> void:
@@ -148,7 +146,6 @@ func interact() -> void:
 	progress = 0.0
 	_duration = REPAIR_TIME if target.item == HAMMER else PICKUP_TIME
 	busy = true
-	focus_changed.emit()
 
 
 func drop(index: int) -> void:
