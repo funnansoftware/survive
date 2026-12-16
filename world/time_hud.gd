@@ -66,9 +66,9 @@ static func time_text(hour: float) -> String:
 static func sneak_hint(encounter) -> String:
 	var exposure: String = encounter.get_parent().daylight.exposure_name()
 	var dc: int = encounter.stealth_dc()
-	if dc == 0 or encounter.cleared:
+	if dc == 0:
 		return exposure
-	if dc == encounter.HEARING_DC:
+	if exposure == "Dark":
 		exposure = "Hearing"
 	return "%s  DC %d" % [exposure, dc]
 

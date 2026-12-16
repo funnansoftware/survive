@@ -95,6 +95,7 @@ static var _eyes: ImageTexture
 var settings := Settings.new()
 var encounter: Node2D
 var battle: BattleHUD
+var _animal_marks := {}
 var campsite: CampHUD
 var sheet_page: int = FighterSheet.Page.FIGHTER
 var sheet_member := 0
@@ -193,6 +194,7 @@ func _collected(item: int, amount: int, feet: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	if _field and not open and not encounter.active:
+		_track_animals()
 		var minute := floori(encounter.get_parent().daylight.hour * 60.0)
 		var hint := TimeHUD.sneak_hint(encounter) if encounter.sneaking and campsite.camp.resting <= 0 else ""
 		if _clock_minute != minute or _clock_hint != hint:
@@ -691,6 +693,25 @@ func _outlined_text(baseline: Vector2, value: String, color: Color) -> void:
 	draw_string(FONT, baseline, value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
 
 
+# Cache snapped positions so an idle HUD doesn't redraw at physics speed.
+func _track_animals() -> void:
+	var marks := {}
+	var view := get_viewport_rect()
+	var camera := _field.get_global_transform_with_canvas()
+	for animal in encounter.animals.values():
+		var asleep: bool = animal.brain.sleeping
+		if not (asleep or animal.brain.investigating) or not encounter.rules.hp_for(animal.id):
+			continue
+		var pos: Vector2 = camera * animal.body.position
+		var lift := 24 if asleep else 36
+		pos += Vector2(-3, -lift + 2 * sin(encounter._clock * 3 + animal.id))
+		if pos.y > 54 and view.has_point(pos) and not _portrait(0).grow(6).has_point(pos):
+			marks[animal.id] = Vector3i(roundi(pos.x), roundi(pos.y), int(asleep))
+	if _animal_marks != marks:
+		_animal_marks = marks
+		queue_redraw()
+
+
 func _draw_pickups() -> void:
 	var camera := _field.get_global_transform_with_canvas()
 	for pickup in _pickups:
@@ -737,6 +758,13 @@ func _draw() -> void:
 	if encounter.active:
 		battle.draw()
 		return
+	for mark: Vector3i in _animal_marks.values():
+		var pos := Vector2(mark.x, mark.y)
+		if mark.z:
+			_outlined_text(pos, "z", Color("c2ddff"))
+			_outlined_text(pos + Vector2(5, -5), "Z", Color("c2ddff"))
+		else:
+			_outlined_text(pos, "?", Color("ffdb71"))
 	campsite.draw_prompt()
 	if not _pickups.is_empty():
 		_draw_pickups()

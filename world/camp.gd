@@ -59,8 +59,9 @@ func site_error(point: Vector2) -> String:
 	for other in _sites:
 		if point.distance_to(other) < 44:
 			return "Too close to another fire"
-	if _field.encounter._animal.position.distance_to(point) < 32:
-		return "Too close to the boar"
+	var nearest_id: int = _field.encounter.closest(point, true)
+	if _field.encounter.body_for(nearest_id).position.distance_to(point) < 32:
+		return "Too close to the animal"
 	for x in [-13, -7, 0, 7, 13]:
 		for y in [-6, 0, 5]:
 			var sample := point + Vector2(x, y)
@@ -145,8 +146,9 @@ func rest_error() -> String:
 		return "Finish your action first"
 	if not nearest.is_finite() or _field.player.position.distance_to(nearest) > REACH or _blocked(nearest):
 		return "Move closer to the fire"
-	if not fight.cleared and fight._animal.position.distance_to(_field.player.position) <= fight.SIGHT_RANGE:
-		return "The boar is too close"
+	for id: int in fight.animals:
+		if fight.rules.hp_for(id) and fight.body_for(id).position.distance_to(_field.player.position) <= fight.animals[id].radius:
+			return "The animal is too close"
 	return ""
 
 

@@ -1,7 +1,8 @@
 extends RefCounted
-## One level-one Fighter and the boar at the fence. Only game decisions
-## advance this dice stream. The field owns positions and turn timing.
+## Only game decisions advance this dice stream. The field owns positions
+## and turn timing. Each animal keeps its own damage between encounters.
 
+enum Actor { FIGHTER, BOAR, SILVER, DUSK }
 enum Ability { STR, DEX, CON, INT, WIS, CHA }
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
 const SCORES := [16, 14, 14, 8, 13, 10]
@@ -24,6 +25,10 @@ const DEFENSE_BONUS := 1
 const AC := 15 + DEFENSE_BONUS
 const BOAR_HP := 13
 const BOAR_AC := 11
+# A smaller pack for the level-one solo Fighter.
+const WOLF_HP := 7
+const WOLF_AC := 12
+const NAMES := ["Fighter", "Wild Boar", "Silver Wolf", "Dusk Wolf"]
 const SKILLS := {
 	"Athletics": Ability.STR,
 	"Acrobatics": Ability.DEX, "Sleight of Hand": Ability.DEX, "Stealth": Ability.DEX,
@@ -40,21 +45,50 @@ var hp := MAX_HP
 var hit_dice := LEVEL
 var hours_until_long_rest := 0.0
 var boar_hp := BOAR_HP
+var wolf_hp := {Actor.SILVER: WOLF_HP, Actor.DUSK: WOLF_HP}
 var winds := MAX_WINDS
 var wind_roll := 0
 var prone := false
 var dodging := false
-var sapped := false
 var wielding_axe := false
-var vexed := false
+var states := {Actor.BOAR: fresh_state(), Actor.SILVER: fresh_state(), Actor.DUSK: fresh_state()}
+# Single-boar callers and older checkpoints refer to these directly.
+var sapped: bool:
+	get: return states[Actor.BOAR].sapped
+	set(value): states[Actor.BOAR].sapped = value
+var vexed: bool:
+	get: return states[Actor.BOAR].vexed
+	set(value): states[Actor.BOAR].vexed = value
+var reaction: bool:
+	get: return states[Actor.BOAR].reaction
+	set(value): states[Actor.BOAR].reaction = value
 var damage_die: int:
 	get: return AXE_DIE if wielding_axe else DAMAGE_DIE
-var reaction := true
 var _dice := RandomNumberGenerator.new()
 
 
 func _init(seed_value: int) -> void:
 	_dice.seed = seed_value
+
+
+static func fresh_state() -> Dictionary:
+	return {sapped=false, vexed=false, reaction=true}
+
+
+func hp_for(id: int) -> int:
+	if id == Actor.FIGHTER:
+		return hp
+	return boar_hp if id == Actor.BOAR else wolf_hp.get(id, 0)
+
+
+static func max_hp_for(id: int) -> int:
+	if id == Actor.FIGHTER:
+		return MAX_HP
+	return BOAR_HP if id == Actor.BOAR else WOLF_HP
+
+
+static func name_for(id: int) -> String:
+	return NAMES[id]
 
 
 static func modifier(index: int) -> int:
@@ -75,10 +109,20 @@ static func chop_power() -> int:
 	return maxi(1, 1 + modifier(Ability.STR) + bonus)
 
 
+func initiative_roll() -> int:
+	return _die(20)
+
+
+static func initiative_bonus(id: int) -> int:
+	if id == Actor.FIGHTER:
+		return modifier(Ability.DEX)
+	return 0 if id == Actor.BOAR else 2
+
+
 func initiative() -> Dictionary:
-	var fighter_roll := _die(20)
-	var fighter := fighter_roll + modifier(Ability.DEX)
-	var boar := _die(20)
+	var fighter_roll := initiative_roll()
+	var fighter := fighter_roll + initiative_bonus(Actor.FIGHTER)
+	var boar := initiative_roll()
 	return {fighter=fighter, boar=boar, first=fighter >= boar,
 		fighter_roll=fighter_roll, boar_roll=boar}
 
@@ -87,35 +131,44 @@ func check(skill: String, dc: int, edge := 0) -> Dictionary:
 	return _test(skill_bonus(skill), dc, edge, false)
 
 
-func attack_edge(fighter: bool) -> int:
+func attack_edge(fighter: bool, id := Actor.BOAR, pack := false) -> int:
 	if fighter:
-		return int(vexed) - int(prone)
-	# Multiple sources on one side never outweigh the opposite side.
-	var advantage := prone or boar_hp * 2 <= BOAR_HP
-	var disadvantage := dodging or sapped
+		return int(states[id].vexed) - int(prone)
+	# Bloodied Fury belongs to the boar. Pack Tactics requires another wolf.
+	var advantage := prone or (boar_hp * 2 <= BOAR_HP if id == Actor.BOAR else pack)
+	var disadvantage: bool = dodging or states[id].sapped
 	return int(advantage) - int(disadvantage)
 
 
-func strike() -> Dictionary:
+func strike(id := Actor.BOAR) -> Dictionary:
 	var strength := modifier(Ability.STR)
-	var hit := _test(strength + PROFICIENCY, BOAR_AC, attack_edge(true), true)
-	vexed = false
+	var defense := BOAR_AC if id == Actor.BOAR else WOLF_AC
+	var hit := _test(strength + PROFICIENCY, defense, attack_edge(true, id), true)
+	states[id].vexed = false
 	if hit.success:
 		_damage(hit, damage_die, 1, strength)
-		boar_hp = maxi(0, boar_hp - hit.amount)
-		# There is only one opponent in this duel. A new hit refreshes Vex.
-		vexed = wielding_axe
-		sapped = not wielding_axe
+		var remaining := maxi(0, hp_for(id) - hit.amount)
+		if id == Actor.BOAR:
+			boar_hp = remaining
+		else:
+			wolf_hp[id] = remaining
+		states[id].vexed = wielding_axe
+		states[id].sapped = not wielding_axe
 	return hit
 
 
 func gore(charge: bool) -> Dictionary:
-	var hit := _test(3, AC, attack_edge(false), true)
-	sapped = false
+	return enemy_attack(Actor.BOAR, charge, false)
+
+
+func enemy_attack(id: int, charge: bool, pack: bool) -> Dictionary:
+	var hit := _test(3, AC, attack_edge(false, id, pack), true)
+	states[id].sapped = false
 	if hit.success:
-		_damage(hit, 6, 2 if charge else 1, 1)
+		var rush := id == Actor.BOAR and charge
+		_damage(hit, 6, 2 if rush else 1, 1)
 		hp = maxi(0, hp - hit.amount)
-		if charge:
+		if rush:
 			prone = true
 	return hit
 

@@ -179,9 +179,12 @@ func _update_pose(before: Vector2, delta: float) -> void:
 		tracks.wash()
 		rain.splash(player.position if entering else boot, direction)
 		$Audio.step(true)
+		encounter.make_noise(boot, 46.0 if encounter.sneaking else 102.0)
 	elif struck:
 		tracks.stamp(boot, direction, left)
 		$Audio.step(false, tracks.is_mud(boot))
+		if not encounter.sneaking:
+			encounter.make_noise(boot, 55.0)
 
 
 func _notification(what: int) -> void:

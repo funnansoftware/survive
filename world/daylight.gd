@@ -1,5 +1,5 @@
 extends RefCounted
-## One world pixel per sample. The boar, sneak hint and preview read the same
+## One world pixel per sample. Animals, sneak hint and preview read the same
 ## map. Flicker, wind and the tree fade over the hero never change a roll.
 enum Exposure { BRIGHT, SHADE, GRASS, DIM, DARK, LIT }
 const NAMES := ["Bright", "Shade", "Grass", "Dim", "Dark", "Lit"]
@@ -83,7 +83,10 @@ func _show(value: float) -> void:
 	# Keep silhouettes readable on a phone without casting light at the feet.
 	var moon := 1.0 - smoothstep(0.42, 0.97, _light.color.r)
 	_field.hero.self_modulate = Color.WHITE.lerp(Color(1.43, 1.25, 1.12), moon)
-	_field.encounter._sprite.self_modulate = Color.WHITE.lerp(Color(1.32, 1.24, 1.1), moon)
+	for animal in _field.encounter.animals.values():
+		var dark_fur: bool = animal.id == _field.encounter.Actor.DUSK
+		var tint := Color(1.9, 1.65, 1.22) if dark_fur else Color(1.32, 1.24, 1.1)
+		animal.sprite.self_modulate = Color.WHITE.lerp(tint, moon)
 	var level := Exposure.BRIGHT
 	if time < 5.0 or time >= 20.0:
 		level = Exposure.DARK

@@ -2,7 +2,7 @@
 
 Open `Godot/project.godot` from the field kit in Godot 4.7.2 and run it with F5. In the Survive repository, open `examples/field_sample.tscn` and use F6. The sample is an editable map with a breathing, blinking traveller. It has no dependency on the game's scripts.
 
-The traveller, stealth, Fighter and boar animation sheets are in `Godot/art/actors`. The kit also includes atlases under `Godot/art` and separate PNGs for static items, icons, props and terrain in `Individual`. To use the editor resources in another project, copy the subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
+The traveller, stealth, Fighter, boar and wolf animation sheets are in `Godot/art/actors`. The kit also includes atlases under `Godot/art` and separate PNGs for static items, icons, props and terrain in `Individual`. To use the editor resources in another project, copy the subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
 
 ## Traveller
 
@@ -14,18 +14,21 @@ Play `gather_front`, `gather_right`, `gather_back` or `gather_left` once to crou
 
 For stealth, load `art/actors/stealth.png` in a centered Sprite2D with **Hframes** 12, **Vframes** 4 and **Offset** (0, −18). It uses the same 40 × 36 cells and direction order. Columns 0–3 show the crouched idle poses. Hold them for 18, 17, 22 and 3 ticks at 20 ticks per second. Columns 4–11 form a sneaking stride over 32 pixels.
 
-## Fighter and wild boar
+## Fighter and wildlife
 
-To preview either sheet in a centered Sprite2D, set **Hframes**, **Vframes** and **Offset** as shown. The offsets keep the character's feet on the same ground line as the traveller's boots.
+To preview a sheet in a centered Sprite2D, set **Hframes**, **Vframes** and **Offset** as shown. The offsets keep the character's feet on the same ground line as the traveller's boots.
 
 | Texture | Cell size | Hframes | Vframes | Offset |
 | --- | --- | --- | --- | --- |
 | `art/actors/fighter.png` | 72 × 64 | 33 | 4 | (0, −12) |
-| `art/actors/boar.png` | 48 × 32 | 8 | 5 | (0, −16) |
+| `art/actors/boar.png` | 48 × 32 | 8 | 7 | (0, −16) |
+| `art/actors/silver_wolf.png`, `art/actors/dusk_wolf.png` | 56 × 40 | 8 | 8 | (0, −20) |
 
 The Fighter faces front, right, back and left in the same row order as the traveller. Counting from zero, columns 0–3 show guard, 4–13 attack, 14–18 hurt, 19–26 heal and 27–32 down. The foot anchor is (36, 44) within each cell.
 
-The boar faces right. Enable **Flip H** to face left. From top to bottom the rows show idle, walk, attack, hurt and down. Each row contains eight frames. One walk cycle covers 24 pixels. The foot anchor is (24, 32).
+The boar faces right. Enable **Flip H** to face left. From top to bottom the rows show idle, walk, attack, hurt, down, sleep and sniff. Each row contains eight frames. One walk cycle covers 24 pixels. The foot anchor is (24, 32).
+
+Both wolves use the same row order and stride as the boar, with an eighth row for howling. The anchor is (28, 40). Flip horizontally to face left.
 
 ## Field supplies
 
@@ -41,7 +44,7 @@ The two 24 × 24 cells in `art/ui/sneak.png` show an open eye for normal movemen
 
 The 24 × 24 portrait in `art/ui/fighter.png` starts at (0, 0). Starting at (24, 0), seven 16 × 16 cells show the attack, heart, feather, hourglass, boot, tracks and d20 icons. The individual files in `Individual/ui` share the `fighter_` prefix.
 
-The initiative row uses the large Fighter portrait above and `art/ui/initiative.png`. This second sheet holds the large boar at (0, 0), then the 18 × 18 boar and Fighter at (24, 0) and (42, 0). The 12 × 8 turn arrow starts at (60, 0) and the matching health bar ornament at (60, 8). Flip the ornament horizontally for the right end of the bar.
+The initiative row uses the large Fighter portrait above and `art/ui/initiative.png`. This second sheet holds the large boar at (0, 0), then the 18 × 18 boar and Fighter at (24, 0) and (42, 0). The 12 × 8 turn arrow starts at (60, 0) and the matching health bar ornament at (60, 8). Flip the ornament horizontally for the right end of the bar. The wolf portraits in `art/ui/wolves.png` have a 24 × 24 face at x = 0 and an 18 × 18 face at x = 24. Silver begins at y = 0 and Dusk at y = 24.
 
 Use `art/ui/dice.png` for overhead rolls. The d20, d10, d8 and d6 each occupy one row of twelve 26 × 26 cells. Play columns 0–10 for 0.4 seconds, then hold column 11 and draw the natural result in the center with `field.fnt`.
 

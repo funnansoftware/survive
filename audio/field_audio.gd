@@ -29,6 +29,8 @@ const CUES := {
 	"roll": preload("res://audio/roll.wav"),
 	"swing": preload("res://audio/swing.wav"),
 	"gore": preload("res://audio/gore.wav"),
+	"howl": preload("res://audio/howl.wav"),
+	"bite": preload("res://audio/bite.wav"),
 	"hit": preload("res://audio/hit.wav"),
 	"miss": preload("res://audio/miss.wav"),
 	"heal": preload("res://audio/heal.wav"),
@@ -137,10 +139,15 @@ func _mix_campfire() -> void:
 func cue(event: String) -> void:
 	if _effects_gain == 0.0 or not CUES.has(event):
 		return
+	# An alert can reach both wolves in one frame. Let a single call ring out.
+	if event == "howl":
+		for channel in _cues:
+			if channel.playing and channel.stream == CUES.howl:
+				return
 	var voice := _cues[_next_cue]
 	_next_cue = (_next_cue + 1) % _cues.size()
 	voice.stream = CUES[event]
-	voice.pitch_scale = _random.randf_range(0.94, 1.06) if event == "chop" else 1.0
+	voice.pitch_scale = _random.randf_range(0.94, 1.06) if event in ["chop", "bite"] else 1.0
 	voice.play()
 
 

@@ -72,6 +72,7 @@ var trees: Array[Sprite2D] = []
 var west_fence: Sprite2D
 var _wind := ShaderMaterial.new()
 var _canopy := ShaderMaterial.new()
+var _feet := PackedVector2Array()
 var _lights: Array[Sprite2D] = []
 var _pools: Array[PointLight2D] = []
 var _player: Node2D
@@ -80,6 +81,7 @@ var _mirrors: Node2D
 var _mirror_material: ShaderMaterial
 var _shadow: Texture2D
 var _clock := 0.0
+@onready var _encounter := $"../Encounter"
 
 
 func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial,
@@ -99,6 +101,7 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial,
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 347
 	_canopy.shader = preload("res://world/canopy.gdshader")
+	_feet.resize(4) # Fighter plus three animals, matching the canopy shader.
 	var water := preload("res://art/field/water.png").get_image()
 	var mud := preload("res://art/field/mud.png").get_image()
 	litter.populate(GROVE, SPARSE, water, mud)
@@ -282,4 +285,12 @@ func _process(delta: float) -> void:
 	for halo in _lights:
 		var phase: float = _clock + halo.get_parent().position.x
 		halo.scale = Vector2.ONE * (0.98 + 0.045 * sin(phase*4) + 0.03 * sin(phase*9))
-	_canopy.set_shader_parameter("player_feet", _player.global_position)
+	# Follow the actual sprites during steps. Unaware animals stay hidden.
+	_feet[0] = _player.global_position
+	var count := 1
+	if _encounter.active:
+		for id in _encounter.duel.enemies:
+			_feet[count] = _encounter.body_for(id).global_position
+			count += 1
+	_canopy.set_shader_parameter("actor_feet", _feet)
+	_canopy.set_shader_parameter("actor_count", count)

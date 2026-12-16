@@ -2,6 +2,7 @@ extends Node2D
 ## Targets are anchored at ground level, like the player's feet. Keep them out
 ## of the physics world so passing through a plant never triggers a pickup.
 
+signal disturbance(point: Vector2, radius: float)
 signal notice(message: String, icon: int)
 signal collected(item: int, amount: int, feet: Vector2)
 
@@ -362,6 +363,8 @@ func _strike() -> void:
 	target.cut = mini(target.hardness, target.cut + Fighter.chop_power())
 	var felled := target.cut == target.hardness
 	_audio.cue("chop")
+	# Emit from the near side so the struck trunk doesn't mute its own sound.
+	disturbance.emit(_player.position, 148.0)
 	_scenery.hit_tree(target.sprite, _direction, felled)
 	if felled:
 		_audio.cue("fell")

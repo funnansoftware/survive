@@ -47,6 +47,32 @@ const HEAD := [
 	".....xxaaaaaaxx...",
 	".......xxxxxx.....",
 ]
+# Tilted muzzle for rooting in the soil. The snout and tusks move together.
+const ROOTING := [
+	"....xx..xx.......",
+	"..xxdexxdex......",
+	".xdeddeeedex.....",
+	".xccdddddeedx....",
+	"xccbbccdcdeddx...",
+	"xccbbccbbacddx...",
+	"xbcccbbaxxxcdx...",
+	"xbbccbbxxgxacdx..",
+	"xabccdbxhxxccdx..",
+	".xabcdbccccddedx.",
+	".xaabccbcddeefdx.",
+	"..xaabcbcdddfsssx",
+	"...xaabcbbbspbppx",
+	"....xxabbbppxpxpx",
+	"......xxabpppppsx",
+	"........xxppsssx.",
+	"..........xxxxx..",
+]
+const TUCK := [
+	"..xxxxx....xxxx...",
+	".xbcddcx..xcbcdxx.",
+	"xabaacbaxxabbaabax",
+	"xxxxxxxxxxxxxxxxxx",
+]
 const EAR := [
 	"xx......",
 	"xexxx...",
@@ -111,12 +137,12 @@ const FOOT_X := [3, 2, 0, -2, -3, -2, 0, 2]
 const FOOT_Y := [0, 0, 0, 0, 0, -2, -3, -2]
 const OUT := "res://art/actors/boar.png"
 
-var sheet := Image.create(CELL.x * 8, CELL.y * 5, false, Image.FORMAT_RGBA8)
+var sheet := Image.create(CELL.x * 8, CELL.y * 7, false, Image.FORMAT_RGBA8)
 var origin: Vector2i
 
 
 func _initialize() -> void:
-	for row in 5:
+	for row in 7:
 		for frame in 8:
 			origin = CELL * Vector2i(frame, row)
 			_pose(row, frame)
@@ -177,23 +203,37 @@ func _pose(row: int, i: int) -> void:
 			nod = [0, -2, 0, 2, 0, -2, -3, -3][i]
 			spread = mini(4, i)
 			blink = i > 0
+		5: # The head rests on tucked hooves as the back rises and falls.
+			dy = [6, 6, 5, 5, 5, 6, 6, 6][i]
+			nod = 4 - dy
+			lean = -2
+			blink = true
+		6: # Push the nose down twice, then lift it to scent the air.
+			nod = [0, 1, 2, 1, 2, 2, 1, 0][i]
+			lean = [0, 0, 1, 1, 2, 1, 0, 0][i]
+			blink = i == 4
 
 	var body := Vector2i(8 + dx, 9 + dy)
 	var head := body + Vector2i(15 + lean, 3 + nod)
-	_stamp(SWISH if i in [1, 2, 5] else TAIL, body + Vector2i(-4, 5))
+	var flick := i == 4 if row == 5 else i in [1, 2, 5]
+	_stamp(SWISH if flick else TAIL, body + Vector2i(-4, 5))
 	_leg(body.x + 7, (i + 4) % 8 if row == 1 else -1, true, -spread)
 	_leg(body.x + 19, i if row == 1 else -1, true, spread)
 	_stamp(BODY, body)
-	_stamp(MANE, body + Vector2i(6, -2))
-	if row == 4 and i >= 4:
+	_stamp(MANE, body + Vector2i(6, 0 if row == 5 else -2))
+	if row == 5:
+		_stamp(TUCK, Vector2i(body.x + 3, 28))
+	elif row == 4 and i >= 4:
 		_stamp([".xxxxxxx", "xacbbaax", "xxxxxxx."], Vector2i(body.x - 1, 29))
 		_stamp([".xxxxxx.", "xabcbadx", ".xxxxxxx"], Vector2i(body.x + 13, 29))
 	else:
 		_leg(body.x + 2, i if row == 1 else -1, false, -spread)
 		_leg(body.x + 14, (i + 4) % 8 if row == 1 else -1, false, spread)
-	_stamp(HEAD, head)
+	var rooting := row == 6
+	_stamp(ROOTING if rooting else HEAD, head)
 	if blink:
-		_stamp(["bccc", "xxxx", "bccb"], head + Vector2i(7, 5))
-	var folded := (row == 0 and i == 5) or (row == 2 and i in [2, 3, 4]) or row == 4
+		_stamp(["bccc", "xxxx", "bccb"], head + Vector2i(7, 6 if rooting else 5))
+	var folded := (row == 0 and i == 5) or (row == 2 and i in [2, 3, 4]) or row == 4 \
+		or (row == 5 and i == 6) or (rooting and i == 2)
 	_stamp(FLAT_EAR if folded else EAR, head + (Vector2i(-3, 0) if folded else Vector2i(-1, -2)))
-	_stamp(TUSK, head + Vector2i(5, 8))
+	_stamp(TUSK, head + (Vector2i(3, 9) if rooting else Vector2i(5, 8)))

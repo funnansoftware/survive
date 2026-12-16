@@ -9,9 +9,9 @@ const TAB_GAP := 4
 const ABILITY_NAMES := ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"]
 const ABILITY_SIZE := Vector2(31, 62)
 const TIPS := [
-	"Tap the eye to sneak west.",
-	"Red DC 15. Amber 10. Blue 9.",
-	"Tap a tile to move or a foe to fight.",
+	"Boar west. Wolf pack east.",
+	"Eye to sneak. Blue is hearing.",
+	"Tap a foe to target. Attack to hit.",
 	"Wind heals. Flee to break away.",
 ]
 # Keep the credit in the game, including standalone APKs without NOTICE.

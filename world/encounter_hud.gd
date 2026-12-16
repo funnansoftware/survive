@@ -3,6 +3,7 @@ extends RefCounted
 const Encounter := preload("res://world/encounter.gd")
 const Pack := preload("res://world/inventory.gd")
 const Initiative := preload("res://world/initiative_hud.gd")
+const FIGHTER := Encounter.Duel.Actor.FIGHTER
 const ACTIONS := ["Attack", "Dodge", "Wind", "End turn", "Flee"]
 const ICONS := [1, 3, 2, 4, 5]
 var hud: Node2D
@@ -49,6 +50,21 @@ func _focused() -> int:
 	return 0
 
 
+func _tap_board(point: Vector2) -> void:
+	var cell := encounter.cell_at(point)
+	# Sprites extend into the row above their feet. Where they overlap, use
+	# the closest body center. Leave a pending movement confirmation tappable.
+	if cell != encounter.cursor:
+		var best := INF
+		for enemy in encounter.duel.enemies.values():
+			var center := encounter.point(enemy) - Vector2(0, 12)
+			var offset := (point - center).abs()
+			if offset.x <= 17 and offset.y <= 12 and offset.length_squared() < best:
+				cell = enemy
+				best = offset.length_squared()
+	encounter.move_to(cell)
+
+
 func handle(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
 	if encounter.locked:
 		return
@@ -58,20 +74,21 @@ func handle(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
 				encounter.act(i)
 				return
 		var duel := encounter.duel
-		var index := duel.turn_order.find(Encounter.Duel.Actor.FIGHTER)
 		var frame := encounter.hud_frame()
-		var slot := Initiative.slot(frame, index, duel.turn_order.size(), duel.player_turn)
-		if slot.has_point(event.position):
-			hud.toggle(hud.Menu.SHEET, 0)
-			return
+		for i in duel.turn_order.size():
+			var slot := Initiative.slot(frame, i, duel.turn_order.size(), i == duel.turn_index)
+			if slot.grow(2).has_point(event.position):
+				var actor: int = duel.turn_order[i]
+				if actor == FIGHTER:
+					hud.toggle(hud.Menu.SHEET, 0)
+				else:
+					encounter.select_target(actor)
+				return
 		if not _area().has_point(event.position) and event.position.y > Initiative.bottom(frame):
-			var point: Vector2 = encounter.get_global_transform_with_canvas().affine_inverse() * event.position
-			var cell := encounter.cell_at(point)
-			# The upper part of the boar extends beyond its ground tile.
-			var body := Rect2(encounter.point(encounter.duel.boar) - Vector2(17, 24), Vector2(34, 25))
-			if body.has_point(point) and cell != encounter.cursor:
-				cell = encounter.duel.boar
-			encounter.move_to(cell)
+			_tap_board(encounter.get_global_transform_with_canvas().affine_inverse() * event.position)
+		return
+	if key == KEY_TAB or pad == JOY_BUTTON_LEFT_SHOULDER:
+		encounter.cycle_target()
 		return
 	if key == KEY_ESCAPE or pad == JOY_BUTTON_B:
 		back()
@@ -123,13 +140,20 @@ func _middle(rect: Rect2, text: String, color: Color) -> void:
 	hud._panel_text(rect.get_center() - size * 0.5, text, color)
 
 
+func _enemy_rolling() -> bool:
+	for id in encounter.duel.enemies:
+		if encounter.dice_for(id).rolling:
+			return true
+	return false
+
+
 func _status(area: Rect2) -> void:
 	var row := Rect2(area.position + Vector2(8, 2), Vector2(area.size.x - 16, 14))
 	var duel := encounter.duel
 	# Keep results with the action buttons, leaving the field above the grid open.
 	if encounter.preparing or encounter.show_result:
 		var line := encounter.log_line
-		if encounter.preparing and encounter.fighter_dice.rolling and not encounter.boar_dice.rolling:
+		if encounter.preparing and encounter.fighter_dice.rolling and not _enemy_rolling():
 			line = "Stealth    DC %d" % encounter.last_stealth_dc
 		_middle(row, line, hud._colors.body)
 		return
@@ -174,49 +198,67 @@ func draw() -> void:
 		hud._center(r, ACTIONS[i], ink if enabled else Color("acada1"))
 
 
-func _dice_rect(pc: bool, view: Vector2) -> Rect2:
-	var dice := encounter.fighter_dice if pc else encounter.boar_dice
-	if not dice.visible:
-		return Rect2()
-	var actor := encounter._player if pc else encounter._animal
-	var other := encounter._animal if pc else encounter._player
-	var feet := actor.get_global_transform_with_canvas().origin
-	var height := 36 if pc and not encounter.sneaking else 31
-	var top := Initiative.bottom(encounter.hud_frame()) if encounter.active else 72.0
+func _dice_rect(id: int, view: Vector2, top: float, avoid: Array[Rect2]) -> Rect2:
+	var dice := encounter.dice_for(id)
+	var feet := encounter.body_for(id).get_global_transform_with_canvas().origin
+	var height := 36 if id == FIGHTER and not encounter.sneaking else 31
 	var box := dice.bounds(feet, height, view, top)
-	# At the top row, or with the two actors in a column, there may be
-	# another head or the status bar directly above the roller.
-	var other_feet := other.get_global_transform_with_canvas().origin
-	# Check the entire arc, independent of the current frame.
-	var overhead := feet.y - other_feet.y
-	var crowded := overhead > 0 and overhead < height + dice.CELL + dice.RISE + 2
-	var same_column := absf(other_feet.x - box.get_center().x) < box.size.x / 2 + 12
-	if top + dice.CELL > feet.y - height + 3 or (crowded and same_column):
-		var offset := box.size.x + 17
-		var left := feet.x < other_feet.x if not is_equal_approx(feet.x, other_feet.x) else pc
-		if feet.x + offset > view.x - 2:
-			left = true
-		elif feet.x - offset < 2:
-			left = false
-		box.position.x = roundf(feet.x - offset if left else feet.x + 17)
+	# Reserve the full bounce above each head so a roll never changes sides
+	# midair. Try the closest free interval between heads, cards and other dice.
+	var bottom := maxf(top, roundf(feet.y - height - dice.CELL)) + dice.CELL
+	var y := maxf(top, bottom - dice.CELL - dice.RISE)
+	var arc := Rect2(box.position.x, y, box.size.x, bottom - y)
+	var candidates := [box.position.x, 2.0, view.x - box.size.x - 2]
+	var row: Array[Rect2] = []
+	for obstacle in avoid:
+		if obstacle.end.y > arc.position.y and obstacle.position.y < arc.end.y:
+			row.append(obstacle)
+			candidates.append(obstacle.position.x - box.size.x)
+			candidates.append(obstacle.end.x)
+	var origin := box.position.x
+	var best := INF
+	for x: float in candidates:
+		if x < 2 or x + box.size.x > view.x - 2:
+			continue
+		var score := absf(x - origin)
+		arc.position.x = x
+		for other in row:
+			score += arc.intersection(other).get_area() * view.x
+		if score < best:
+			best = score
+			box.position.x = x
+		if best == 0:
+			break
+	arc.position.x = box.position.x
+	avoid.append(arc)
 	return box
 
 
 func draw_rolls() -> void:
-	if not encounter.fighter_dice.visible and not encounter.boar_dice.visible and encounter.float_age >= 0.92:
+	if not encounter.active and not encounter.fighter_dice.visible:
 		return
 	var view := hud.get_viewport_rect().size
-	var fighter := _dice_rect(true, view)
-	var boar := _dice_rect(false, view)
-	if fighter.has_area():
-		encounter.fighter_dice.draw(hud, fighter)
-	if boar.has_area():
-		encounter.boar_dice.draw(hud, boar)
+	var top := Initiative.bottom(encounter.hud_frame()) if encounter.active else 72.0
+	var avoid: Array[Rect2] = [hud._portrait()]
+	var boxes: Array[Rect2] = []
+	var ids := [FIGHTER]
+	if encounter.active:
+		ids.append_array(encounter.duel.enemies.keys())
+	for id in ids:
+		var feet := encounter.body_for(id).get_global_transform_with_canvas().origin.round()
+		var height := 31 if id == FIGHTER else 25
+		avoid.append(Rect2(feet - Vector2(14, height), Vector2(28, height + 1)))
+	for id in ids:
+		var dice := encounter.dice_for(id)
+		if dice.visible:
+			var box := _dice_rect(id, view, top, avoid)
+			boxes.append(box)
+			dice.draw(hud, box)
 	if encounter.active and encounter.float_age < 0.92:
 		var k := encounter.float_age / 0.92
 		var pos := encounter.get_global_transform_with_canvas() * encounter.float_origin
 		pos.y = maxf(Initiative.bottom(encounter.hud_frame()) + 6, pos.y - 37 - 20 * k)
-		for box in [fighter, boar]:
+		for box in boxes:
 			if box.has_area() and box.grow_individual(14, 7, 14, 7).has_point(pos):
 				pos.x = box.position.x - 14 if pos.x < box.get_center().x else box.end.x + 14
 		pos.x = clampf(pos.x, 20, view.x - 20)

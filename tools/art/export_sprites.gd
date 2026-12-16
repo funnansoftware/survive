@@ -69,12 +69,12 @@ func _pack() -> void:
 		for extension in [".png", ".tres"]:
 			_write("Godot/" + asset + extension, FileAccess.get_file_as_bytes("res://" + asset + extension))
 
-	for file in ["fighter.png", "boar.png"]:
+	for file in ["fighter.png", "boar.png", "silver_wolf.png", "dusk_wolf.png"]:
 		_write("Godot/art/actors/" + file, FileAccess.get_file_as_bytes("res://art/actors/" + file))
 	_write("Godot/art/actors/stealth.png", Art.new().bake_stealth().save_png_to_buffer())
 	for file in ["items.png", "broken_rail.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
-	for file in ["supplies.png", "settings.png", "fighter.png", "initiative.png", "dice.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
+	for file in ["supplies.png", "settings.png", "fighter.png", "initiative.png", "wolves.png", "dice.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
 		_write("Godot/art/ui/" + file, FileAccess.get_file_as_bytes("res://art/ui/" + file))
 	_pack_themes()
 	var items := preload("res://art/forage/items.png").get_image()
@@ -98,6 +98,13 @@ func _pack() -> void:
 	var fighter := HUD.FIGHTER_ICONS.get_image()
 	var portrait := fighter.get_region(Rect2i(0, 0, 24, 24))
 	_write("Individual/ui/fighter_portrait.png", portrait.save_png_to_buffer())
+	var wolves := Initiative.Wolf.FACES.get_image()
+	for row in 2:
+		var wolf := "silver_wolf" if row == 0 else "dusk_wolf"
+		var face := wolves.get_region(Rect2i(0, row * 24, 24, 24))
+		var small := wolves.get_region(Rect2i(24, row * 24, 18, 18))
+		_write("Individual/ui/%s_portrait.png" % wolf, face.save_png_to_buffer())
+		_write("Individual/ui/%s_small.png" % wolf, small.save_png_to_buffer())
 	var initiative := Initiative.SHEET.get_image()
 	var order_icons := {
 		"boar_portrait": Initiative.BOAR, "boar_small": Initiative.SMALL_BOAR,

@@ -16,15 +16,22 @@ func check(condition: bool, message: String) -> void:
 		push_error(message)
 
 
+func _new_field():
+	var field = load("res://world/field.tscn").instantiate()
+	field.save_path = ""
+	root.add_child(field)
+	await physics_frame
+	return field
+
+
 func _run() -> void:
 	preload("res://tests/fighter_rules.gd").run(check)
 	preload("res://tests/battle_grid.gd").run(check)
 	preload("res://tests/sight.gd").run(check)
 	preload("res://tests/duel.gd").run(check)
-	var field = load("res://world/field.tscn").instantiate()
-	field.save_path = ""
-	root.add_child(field)
-	await physics_frame
+	preload("res://tests/pack_rules.gd").run(check)
+	preload("res://tests/wildlife.gd").run(check)
+	var field = await _new_field()
 	_check_art(field)
 	_check_grove(field)
 	await _test_settings(field)
@@ -87,15 +94,26 @@ func _run() -> void:
 	check(is_equal_approx(stopped, field.distance), "No footfalls when stationary.")
 	await _test_bank(field)
 	_test_stacks()
+	# The boar can patrol into view of the rail during the long vegetation tests.
+	field.queue_free()
+	await process_frame
+	field = await _new_field()
 	await _test_gathering(field)
 	_test_palettes(field)
+	# Start the exploration checks at the beginning of the boar's route.
+	field.queue_free()
+	await process_frame
+	field = await _new_field()
 	await preload("res://tests/encounter.gd").run(self, field, check)
 	field.queue_free()
 	await process_frame
-	field = load("res://world/field.tscn").instantiate()
-	field.save_path = ""
-	root.add_child(field)
-	await physics_frame
+	field = await _new_field()
+	# These harvesting and reload cases visit the wolf den. Use a field
+	# where the pack is defeated. pack_behavior tests chopping while it lives.
+	for id in field.encounter.rules.wolf_hp:
+		field.encounter.rules.wolf_hp[id] = 0
+		field.encounter.body_for(id).collision_layer = 0
+	field.encounter._update_sight()
 	await preload("res://tests/woodcraft.gd").run(self, field, check)
 	await preload("res://tests/field_snapshot.gd").run(self, field, check)
 	field.queue_free()
@@ -103,6 +121,8 @@ func _run() -> void:
 	await preload("res://tests/camp.gd").run(self, check)
 	await preload("res://tests/detection.gd").run(self, check)
 	await preload("res://tests/daylight.gd").run(self, check)
+	await preload("res://tests/pack_encounter.gd").run(self, check)
+	await preload("res://tests/pack_behavior.gd").run(self, check)
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
 

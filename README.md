@@ -32,7 +32,7 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 | --- | --- | --- | --- |
 | Gather, chop, pick up or mend | Tap or click anywhere in the field | E or Space | A |
 | Toggle Sneak | Tap the eye above the backpack | Shift | Press the left stick |
-| Engage the nearby boar | Tap the boar | Q | X |
+| Engage a nearby animal | Tap the animal | Q | X |
 | Open the pack | Tap the backpack | I or Tab | Y |
 | Switch between Pack and Craft | Tap the tab | R | Y while open |
 | Craft or switch equipment | Tap the action in the pack | E, Enter or Space | A |
@@ -52,7 +52,7 @@ Find the open tree by the fence northeast of the puddle. When the axe icon appea
 
 Timber goes straight into the pack when the tree lands. If the full yield won't fit, pick it up by the stump later. At the west fence, one timber replaces the three sticks when available. You still need two cattails.
 
-Select the axe in **Pack** to switch between it and the Fighter's sword before combat. Dropping it also restores the sword. The sword deals 1d8 + 3 and applies Sap. The stone axe deals 1d6 + 3 and applies Vex, granting Advantage on the next attack against the boar through the end of your next turn. The character sheet follows the equipped weapon. Woodcutting proficiency, the recipe and harvesting are specific to Survive.
+Select the axe in **Pack** to switch between it and the Fighter's sword before combat. Dropping it also restores the sword. The sword deals 1d8 + 3 and applies Sap. The stone axe deals 1d6 + 3 and applies Vex, granting Advantage on the next attack against that foe through the end of your next turn. The character sheet follows the equipped weapon. Woodcutting proficiency, the recipe and harvesting are specific to Survive.
 
 ## Building a campfire
 
@@ -60,7 +60,7 @@ Gather **two stones and two timber**. One sparse tree yields enough timber. Afte
 
 Open **Pack → Craft → Campfire → Choose site**. Tap or drag to position the preview on dry, open ground near the Fighter. Green corners mark a valid spot. Red corners and a hint explain why a spot is blocked. Only **Build** spends the materials. The ring blocks movement without providing cover. Fires stay lit in the rain. The crackling follows the Sound effects slider and fades as you walk away.
 
-Approach a fire and tap it or **Rest**. The normal interaction also works when the fire is the closest target. Finish combat and leave the living boar's detection range before resting.
+Approach a fire and tap it or **Rest**. The normal interaction also works when the fire is the closest target. Finish combat and move out of range of all living animals before resting.
 
 - **Short Rest** passes one game hour and restores one use of Second Wind. Uncheck **Spend Hit Die** to save your die for later. When injured, you can spend it to heal 1d10 plus Constitution (+2). The result appears over the Fighter.
 - **Long Rest** passes eight game hours and restores all HP, Hit Dice and Second Wind uses. After waking, 16 game hours must pass before another Long Rest. Each minute of exploration counts as an hour. Menus, combat and time outside the game do not advance this timer. The rest screen shows the remaining game time.
@@ -75,7 +75,7 @@ Approach a fire and tap it or **Rest**. The normal interaction also works when t
 
 ### Continuing a game
 
-The game automatically resumes the field on this device. The save includes the day and time, the Fighter's position, health, equipment and pack, changes to plants and trees, dropped supplies, the fence, placed fires and the boar's condition. Closing mid-fight returns to the most recent completed decision, with the same initiative, remaining movement, actions and dice state. An interrupted animation may roll back to the preceding checkpoint.
+The game automatically resumes the field on this device. The save includes the day and time, the Fighter's position, health, equipment and pack, changes to plants and trees, dropped supplies, the fence, placed fires and each animal's position, health and current activity. Closing mid-fight returns to the most recent completed decision, with the same participants, target, initiative, remaining movement, actions and dice state. An interrupted animation may roll back to the preceding checkpoint.
 
 Two alternating local checkpoints (`user://field.sav` and `user://field.sav.bak`) keep the previous state available if the latest write is interrupted. Progress is local to the app installation or browser profile. On the web, allow site storage. In **Settings**, choose **New game** (N or controller Y) and confirm **Erase and restart** to reset the field and Fighter. Volume, handedness and palette are preserved.
 
@@ -91,41 +91,48 @@ Tap the framed portrait on the left to inspect your level 1 Fighter. At full hea
 
 **Guide** has quick controls and the SRD credit.
 
-### Daylight and sneaking past the boar
+### Wildlife
 
-A fresh field starts at 14:00 on Day 1. Older saves also start at that time. The clock advances one game minute per second of exploration. Dawn lasts from 05:00 to 07:00 and dusk from 18:00 to 20:00. The rest menu previews your wake time. If you close the game during the rest animation, you wake up with the rest completed.
+The wild boar forages west of the crossroads and sleeps between patrols at night. Head east past the large puddle to find Silver Wolf and Dusk Wolf. They roam and nap separately by day. From 19:00 until 06:00 they hunt together, move faster and hear farther. The pack comes closer to the crossroads on its night route.
 
-Head west from the crossroads. Tap the eye above the backpack to crouch and move at 55% speed. The clock shows the cover at your feet and the difficulty if detected there. The colored areas show where the boar can detect you. Trunks, posts and fence rails block its view.
+A sleeping animal shows a small **Z**. Footsteps, splashes and chopping can draw animals to the place they heard the sound. A **?** means an animal is investigating. Sneaking quiets dry steps and reduces splash noise. Use the time while the animal searches to move away.
+
+### Daylight and sneaking
+
+A fresh field starts at 14:00 on Day 1. Saves from before the clock was introduced also start at that time. The clock advances one game minute per second of exploration. Dawn lasts from 05:00 to 07:00 and dusk from 18:00 to 20:00. The rest menu previews your wake time. If you close the game during the rest animation, you wake up with the rest completed.
+
+Tap the eye above the backpack to crouch and move at 55% speed. The clock shows the cover at your feet and the difficulty if detected there. The colored areas show where each awake animal can detect you. Trunks, posts and fence rails block sight.
 
 | Sneak overlay | Check | Where it applies |
 | --- | --- | --- |
 | Red | DC 15 | Open daylight and the bright centers of campfires and lanterns |
 | Amber | DC 10 | Moving tree shade, tall grass, cattails, twilight and the fringes of lights |
-| Blue | DC 9 | In darkness the boar can hear you within 32 pixels in any unobstructed direction |
+| Blue | DC 9 boar, DC 11 wolf | Hearing in darkness extends 32 pixels for the boar and 44 for wolves, rising to 72 for wolves at night |
 
-Beyond the blue circle, darkness hides you from the boar. Stepping into light can reveal you. Chopping a tree or harvesting reeds removes their cover. Multiple sources of cover give the same benefit as one.
+Beyond the blue circles, darkness hides you from sight. Stepping into light can reveal you. Chopping a tree or harvesting reeds removes their cover. Multiple sources of cover give the same benefit as one.
 
-Entering a colored area while sneaking rolls Dexterity (Stealth), 1d20 + 4. The same roll follows you through the cone. A total of 12 keeps you hidden in amber, but crossing into red alerts the boar. A fresh approach gives you a new roll. Walking or standing up in a colored area triggers combat. Tap a nearby boar to engage voluntarily.
+Entering a colored area while sneaking rolls Dexterity (Stealth), 1d20 + 4. Observers alerted by the same step share that roll. Each remembers it until you leave its detection area. A total of 12 keeps you hidden in amber, but crossing into red alerts the boar. A fresh approach gives you a new roll. Walking or standing up in a colored area triggers combat. Tap a nearby animal to engage voluntarily.
 
 Survive adapts the SRD's reduced sight-based Perception in dim light and moderate foliage to its automatic crossing check. The colored areas, difficulty thresholds and hearing radius are game rules.
 
-Dice tumble above the character making the roll. Each face shows the natural roll before modifiers. Both characters roll initiative together. With Advantage or Disadvantage, the game dims the discarded d20. A hit also shows the damage dice, including extra dice for a charge or critical hit. Second Wind shows the d10 even if the Fighter needs fewer hit points than the roll grants.
+Dice tumble above the character making the roll. Each face shows the natural roll before modifiers. Each participant rolls initiative. With Advantage or Disadvantage, the game dims the discarded d20. A hit also shows the damage dice, including extra dice for a charge or critical hit. Second Wind shows the d10 even if the Fighter needs fewer hit points than the roll grants.
 
 ### Taking a turn
 
 On tall screens the camera frames the fight in the lower part of the display. The action buttons stay at the bottom. Initiative and health sit above the grid at a consistent distance from the buttons, moving up with the grid if the camera reaches the edge of the field.
 
-Read the portraits above the grid from left to right for initiative order. Once the dice land, each portrait keeps its place for the fight. The larger portrait with the gold arrow shows whose turn it is. Reactions leave the arrow in place.
+Read the portraits above the grid from left to right for initiative order. Unaware animals stay out. At the end of your turn a nearby wolf can howl for its packmate. Animals that notice you or hear a strike can join with their own roll. A newcomer whose turn has passed waits for the next round. The larger portrait with the gold arrow shows whose turn it is. Reactions leave the arrow in place.
 
-The same translucent red tint rises from the bottom of each portrait as that combatant takes damage and recedes as they heal. The boar’s name sits above its health bar, with current and maximum HP centered inside the bar. Tap either Fighter portrait on your turn to open the sheet.
+The same translucent red tint rises from the bottom of each portrait as that combatant takes damage and recedes as they heal. The bar shows the selected enemy on your turn and the acting enemy on its turn. Red brackets mark the target portrait. Tap either Fighter portrait on your turn to open the sheet.
 
 The action bar shows the round, remaining movement and a hint. During a roll, the result takes the place of that text.
 
 - Tap a blue tile to move 5 feet per square. Amber mud costs 10 feet to enter. Trunks and the fence block routes. Corners cannot be cut diagonally.
-- Tap the boar or **Attack** to approach and attack if you have enough movement. A hit applies the equipped weapon's mastery. **Dodge** or **Flee** also spends your action. Leaving the boar's reach by moving normally can provoke an opportunity attack. Confirm that move a second time.
+- Tap another enemy or its portrait to select it for free. Tap the selected enemy or **Attack** to approach and strike if you have enough movement. A hit applies the equipped weapon's mastery. **Dodge** or **Flee** also spends your action. Each enemy can make its own opportunity attack when you move out of reach. Confirm that move a second time.
 - **Wind** uses a bonus action and one of two Second Wind uses. Heal up to 1d10 + 1 HP, then take your regular action if you still have it.
-- **End turn** lets the boar pursue you. A straight 20-foot charge can knock you prone. You automatically spend half your speed getting up on your turn. At 6 HP or fewer, the boar gains Advantage on attacks. The roll display shows the chosen d20, modifier, total and result. “adv” and “dis” mark Advantage and Disadvantage.
-- **Flee** returns control where you stand. Leave the cone and hearing range before the boar can detect you again. The boar keeps its position and wounds. If defeated, you recover at the crossroads with your pack. A fallen boar stays on the ground even after you exit and return.
+- **End turn** lets enemies act in initiative order. The boar's straight 20-foot charge can knock you prone. You automatically spend half your speed getting up on your turn. At 6 HP or fewer, the boar gains Advantage on attacks. The roll display shows the chosen d20, modifier, total and result. “adv” and “dis” mark Advantage and Disadvantage.
+- These wolves have 7 HP, AC 12 and a 40-foot speed. Pack Tactics gives a wolf Advantage when its packmate is also next to the Fighter. An animal with 1 or 2 HP tries to escape on its turn. The rest of the fight continues.
+- **Flee** returns control where you stand. Leave each animal's detection area before it can spot you again. Animals keep their positions and wounds. If defeated, you recover at the crossroads with your pack. A fallen animal stays on the ground even after you exit and return.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -134,17 +141,18 @@ The action bar shows the round, remaining movement and a hint. During a roll, th
 | Enter movement grid, move cursor | Up, then arrows | D-pad up, then D-pad |
 | Confirm or move | E or Enter | A |
 | Return to action bar | Esc | B |
+| Cycle targets | Tab | Left shoulder |
 | Attack | Q | X |
 | Second Wind | H | Y |
 | End turn | Space | Right shoulder |
 
-Number keys also select buttons from left to right. The encounter uses a subset of [SRD 5.2.1](third-party/SRD-5.2.1.txt). The sight cone and Stealth check, automatic approach and standing, retreat and recovery are game-specific decisions. The deterministic dice, grid and turn logic in `rules/` can run without a scene. The field schedules animations and maps terrain to the board.
+Number keys also select buttons from left to right. The encounter uses a subset of [SRD 5.2.1](third-party/SRD-5.2.1.txt). The sight cone and Stealth check, wolf statistics and behavior, automatic approach and standing, retreat and recovery are game-specific decisions. The deterministic dice, grid and turn logic in `rules/` can run without a scene. The field schedules animations and maps terrain to the board.
 
 ## Reusable field art
 
 Open [the editable example](examples/field_sample.tscn) in Godot and press F6. The [field art guide](examples/README.md) covers the traveller's twelve animations, gatherable items, paintable scenery and terrain connections. The player and reflection share the same SpriteFrames resource. The original field keeps its full-resolution background and interaction masks.
 
-To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, traveller, Fighter and boar sheets, and reusable scenery and terrain tiles, run these commands from the project root.
+To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, traveller, Fighter, boar and wolf sheets, and reusable scenery and terrain tiles, run these commands from the project root.
 
 ```sh
 godot --headless --path . --import
@@ -159,6 +167,7 @@ godot --headless --path . --script tools/art/woodcraft.gd
 godot --headless --path . --script tools/art/fighter.gd
 godot --headless --path . --script tools/art/initiative.gd
 godot --headless --path . --script tools/art/boar.gd
+godot --headless --path . --script tools/art/wolves.gd
 godot --headless --path . --script tools/art/props.gd
 godot --headless --path . --script tools/art/frames.gd
 godot --headless --path . --script tools/art/vines.gd
@@ -167,6 +176,7 @@ python3 tools/art/dice.py  # NumPy and Pillow
 python3 tools/art/forage.py
 python3 tools/art/terrain.py
 python3 tools/art/encounter_audio.py
+python3 tools/art/wolf_audio.py
 python3 tools/art/woodcraft_audio.py
 python3 tools/art/campfire_audio.py  # NumPy and FFmpeg
 ```
