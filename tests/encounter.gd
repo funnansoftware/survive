@@ -175,6 +175,39 @@ static func _test_party(field, check: Callable) -> void:
 	field.encounter.party.pop_back()
 
 
+static func _test_abilities(field, check: Callable) -> void:
+	var hud = field.hud
+	var rules = field.encounter.rules
+	check.call(hud.sheet_ability == -1, "The Fighter tab opens with the summary visible.")
+	for i in rules.ABILITIES.size():
+		var card := Sheet.ability_rect(hud, i)
+		_tap(field, card.get_center())
+		var label := Sheet.save_text(rules, i)
+		check.call(hud.sheet_ability == i and label.contains("Save %+d" % rules.save_bonus(i))
+			and label.contains("Trained") == (i in [rules.Ability.STR, rules.Ability.CON]),
+			"Tapping an ability shows its own save and training.")
+		check.call(hud.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 18 <= 186,
+			"The saving throw tooltip fits inside the sheet.")
+	var first := Sheet.ability_rect(hud, 0)
+	_tap(field, first.position + Vector2.ONE)
+	check.call(hud.sheet_ability == 0, "The entire column is a touch target.")
+	_tap(field, first.end - Vector2.ONE)
+	check.call(hud.open and hud.sheet_ability == -1, "A second tap restores the summary.")
+	var hover := InputEventMouseMotion.new()
+	hover.position = Sheet.ability_rect(hud, 2).get_center()
+	field.controls._input(hover)
+	check.call(hud.sheet_ability == 2, "Hover reveals the Constitution save without a click.")
+	hover.position = hud._panel().position
+	field.controls._input(hover)
+	check.call(hud.sheet_ability == -1, "Moving off the abilities clears the tooltip.")
+	_pad(field, JOY_BUTTON_DPAD_DOWN)
+	check.call(hud.sheet_ability == 0, "The D-pad can inspect saves without changing tabs.")
+	_pad(field, JOY_BUTTON_DPAD_RIGHT)
+	_tap(field, first.get_center())
+	check.call(hud.sheet_page == 1 and hud.sheet_ability == -1, "Skills never shows an ability tooltip.")
+	_pad(field, JOY_BUTTON_DPAD_LEFT)
+
+
 static func run(tree, field, check: Callable) -> void:
 	var hud = field.hud
 	var back_quits: bool = tree.quit_on_go_back
@@ -185,6 +218,7 @@ static func run(tree, field, check: Callable) -> void:
 	_test_party(field, check)
 	_tap(field, hud._portrait().get_center())
 	check.call(hud.open and hud.sheet_member == 0 and hud.sheet_page == 0, "The portrait opens the fighter sheet.")
+	_test_abilities(field, check)
 	_tap(field, Sheet.tab(hud, 1).get_center())
 	check.call(hud.sheet_page == 1, "The Skills tab opens from the fighter sheet.")
 	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)

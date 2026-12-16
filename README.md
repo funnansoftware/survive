@@ -46,7 +46,9 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 
 Tap the framed portrait on the left to inspect your level 1 Fighter. At full health the Fighter appears against a shaded gold backdrop. A translucent red tint rises from the bottom as you take damage and recedes as you heal. Current and maximum HP appear over the tint at the bottom of the portrait. The portrait stays on the left in either handedness mode. On narrow screens it moves above the combat grid so every tile stays accessible.
 
-**Fighter** shows your current stats, saving throws and remaining Second Wind uses. **Skills** shows all 18 skill bonuses, with trained skills highlighted. **Guide** has quick controls and the SRD credit.
+**Fighter** shows each ability's abbreviation, score and modifier. Hover over an ability or tap it to see its full name and saving throw bonus. Trained saves include proficiency. Move the pointer away or tap the ability again to dismiss the tooltip. Up and down on the keyboard or D-pad cycle through the abilities and back to the summary.
+
+**Skills** shows all 18 skill bonuses, with trained skills highlighted. **Guide** has quick controls and the SRD credit.
 
 ### Sneaking past the boar
 

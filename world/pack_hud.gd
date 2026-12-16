@@ -93,6 +93,7 @@ var encounter: Node2D
 var battle: BattleHUD
 var sheet_page := 0
 var sheet_member := 0
+var sheet_ability := -1
 var _menu := Menu.NONE
 var _settings_row := 0
 var _pointer := FREE
@@ -258,6 +259,7 @@ func toggle(menu := Menu.PACK, member := 0) -> void:
 	_settings_row = 0
 	sheet_page = 0
 	sheet_member = member
+	sheet_ability = -1
 	if open:
 		_back_quits = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false if open else _back_quits
@@ -275,6 +277,7 @@ func toggle(menu := Menu.PACK, member := 0) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_PAUSED:
 		_finish_slider()
+		_show_ability(-1)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and open:
 		toggle()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and encounter and encounter.active:
@@ -410,6 +413,36 @@ func _settings_input(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) 
 			_choose_hand(left)
 
 
+func _show_ability(index: int) -> void:
+	if sheet_ability != index:
+		sheet_ability = index
+		queue_redraw()
+
+
+func _sheet_input(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
+	if key in [KEY_F, KEY_ESCAPE] or pad in [JOY_BUTTON_BACK, JOY_BUTTON_B] or (tapped and _dismiss_at(event.position)):
+		toggle()
+	elif tapped:
+		var index := FighterSheet.ability_at(self, event.position) if sheet_page == 0 else -1
+		_show_ability(-1 if index == sheet_ability else index)
+		for i in FighterSheet.TABS.size():
+			if FighterSheet.tab(self, i).grow(2).has_point(event.position):
+				sheet_page = i
+				queue_redraw()
+				return
+	elif sheet_page == 0 and event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+		_show_ability(FighterSheet.ability_at(self, event.position))
+	elif sheet_page == 0 and (key in [KEY_UP, KEY_DOWN, KEY_W, KEY_S] or pad in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]):
+		# Include the unselected summary in the cycle. Left and right still switch tabs.
+		var step := -1 if key in [KEY_UP, KEY_W] or pad == JOY_BUTTON_DPAD_UP else 1
+		_show_ability(posmod(sheet_ability + 1 + step, FighterSheet.ABILITY_NAMES.size() + 1) - 1)
+	elif key in [KEY_LEFT, KEY_RIGHT, KEY_TAB, KEY_A, KEY_D] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var previous := key in [KEY_LEFT, KEY_A] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER]
+		sheet_page = posmod(sheet_page + (-1 if previous else 1), FighterSheet.TABS.size())
+		sheet_ability = -1
+		queue_redraw()
+
+
 func handle(event: InputEvent) -> bool:
 	if not _field:
 		return false
@@ -441,20 +474,10 @@ func handle(event: InputEvent) -> bool:
 	if settings_open:
 		_settings_input(event, key, pad, tapped)
 		return true
-	var sheet_key := key == KEY_F or pad == JOY_BUTTON_BACK
 	if _menu == Menu.SHEET:
-		if sheet_key or key == KEY_ESCAPE or pad == JOY_BUTTON_B or (tapped and _dismiss_at(event.position)):
-			toggle()
-		elif tapped:
-			for i in FighterSheet.TABS.size():
-				if FighterSheet.tab(self, i).grow(2).has_point(event.position):
-					sheet_page = i
-					queue_redraw()
-		elif key in [KEY_LEFT, KEY_RIGHT, KEY_TAB, KEY_A, KEY_D] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
-			var previous := key in [KEY_LEFT, KEY_A] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER]
-			sheet_page = posmod(sheet_page + (-1 if previous else 1), FighterSheet.TABS.size())
-			queue_redraw()
+		_sheet_input(event, key, pad, tapped)
 		return true
+	var sheet_key := key == KEY_F or pad == JOY_BUTTON_BACK
 	if not open and (sheet_key or tapped):
 		var member := 0 if sheet_key else _portrait_at(event.position)
 		if member >= 0:

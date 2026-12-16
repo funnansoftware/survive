@@ -1,6 +1,8 @@
 extends RefCounted
 ## The sheet shares the pack's native pixel grid, palette and close button.
 const TABS := ["Fighter", "Skills", "Guide"]
+const ABILITY_NAMES := ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"]
+const ABILITY_SIZE := Vector2(31, 62)
 const TIPS := [
 	"West road. Tap the eye to sneak.",
 	"Red cone? Roll Stealth vs DC 15.",
@@ -24,6 +26,17 @@ const CREDIT := [
 
 static func tab(hud, index: int) -> Rect2:
 	return Rect2(hud._panel().position + Vector2(15 + 64 * index, 196), Vector2(58, 28))
+
+
+static func ability_rect(hud, index: int) -> Rect2:
+	return Rect2(hud._panel().position + Vector2(15 + ABILITY_SIZE.x * index, 55), ABILITY_SIZE)
+
+
+static func ability_at(hud, point: Vector2) -> int:
+	for i in ABILITY_NAMES.size():
+		if ability_rect(hud, i).has_point(point):
+			return i
+	return -1
 
 
 static func draw(hud, rules, page: int) -> void:
@@ -51,26 +64,52 @@ static func draw(hud, rules, page: int) -> void:
 		hud._center(rect, TABS[i], colors.accent if page == i else hud.PAPER)
 
 
-static func _stats(hud, rules, p: Vector2, colors: Dictionary) -> void:
-	hud._panel_text(p + Vector2(15, 39), "AC %d" % rules.AC, colors.body)
-	hud._panel_text(p + Vector2(59, 39), "Speed 30 ft", colors.body)
-	hud._panel_text(p + Vector2(135, 39), "Proficiency +%d" % rules.PROFICIENCY, colors.body)
-	for y in [54, 117, 154]:
-		hud.draw_rect(Rect2(p + Vector2(15, y), Vector2(186, 1)), colors.line)
-	var rows := ["Ability", "Score", "Mod", "Save"]
-	for row in rows.size():
-		hud._panel_text(p + Vector2(15, 59 + row * 14), rows[row], colors.muted)
+static func _abilities(hud, rules, colors: Dictionary) -> void:
 	for i: int in rules.ABILITIES.size():
-		var bonus: int = rules.modifier(i)
-		var save: int = rules.save_bonus(i)
-		var values := [rules.ABILITIES[i], str(rules.SCORES[i]), "%+d" % bonus, "%+d" % save]
-		for row in values.size():
-			var color: Color = colors.heading if row == 0 else colors.body
-			if row == 3 and save != bonus:
-				color = colors.ready
-			var width: float = hud.FONT.get_string_size(values[row], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-			var x := 61 + i * 26 - roundi(width / 2)
-			hud._panel_text(p + Vector2(x, 59 + row * 14), values[row], color)
+		var slot := ability_rect(hud, i)
+		var card := slot.grow_individual(-1, -4, -1, -4)
+		hud._box(card, hud.Frame.SELECTED if i == hud.sheet_ability else hud.Frame.POCKET)
+		var row := Rect2(card.position + Vector2(0, 6), Vector2(card.size.x, 12))
+		hud._center(row, rules.ABILITIES[i], colors.accent)
+		row.position.y += 15
+		hud._center(row, str(rules.SCORES[i]))
+		row.position.y += 15
+		hud._center(row, "%+d" % rules.modifier(i))
+
+
+static func save_text(rules, index: int) -> String:
+	var save: int = rules.save_bonus(index)
+	var label := "%s  •  Save %+d" % [ABILITY_NAMES[index], save]
+	if save != rules.modifier(index):
+		label += "  •  Trained"
+	return label
+
+
+static func _save_tooltip(hud, rules, index: int) -> void:
+	# Use the summary row above the finger without moving any touch targets.
+	var slot := ability_rect(hud, index)
+	var label := save_text(rules, index)
+	var width: float = hud.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 18
+	var left: float = hud._panel().position.x + 15
+	var x := floorf(clampf(slot.get_center().x - width * 0.5, left, left + 186 - width))
+	var box := Rect2(x, slot.position.y - 23, width, 23)
+	hud._box(box, hud.Frame.BUTTON)
+	hud._center(box, label)
+	for i in 4:
+		var tip := Vector2(floorf(slot.get_center().x) - 3 + i, box.end.y + i)
+		hud.draw_rect(Rect2(tip, Vector2(7 - i * 2, 1)), hud._colors.heading)
+
+
+static func _stats(hud, rules, p: Vector2, colors: Dictionary) -> void:
+	if hud.sheet_ability < 0:
+		hud._panel_text(p + Vector2(15, 39), "AC %d" % rules.AC, colors.body)
+		hud._panel_text(p + Vector2(59, 39), "Speed 30 ft", colors.body)
+		hud._panel_text(p + Vector2(135, 39), "Proficiency +%d" % rules.PROFICIENCY, colors.body)
+	else:
+		_save_tooltip(hud, rules, hud.sheet_ability)
+	_abilities(hud, rules, colors)
+	for y in [117, 154]:
+		hud.draw_rect(Rect2(p + Vector2(15, y), Vector2(186, 1)), colors.line)
 	var strength: int = rules.modifier(rules.Ability.STR)
 	hud._fighter_icon(1, p + Vector2(23, 134))
 	hud._panel_text(p + Vector2(38, 122), "Attack %+d" % (strength + rules.PROFICIENCY), colors.heading)
@@ -79,7 +118,7 @@ static func _stats(hud, rules, p: Vector2, colors: Dictionary) -> void:
 	hud._fighter_icon(2, p + Vector2(23, 171))
 	hud._panel_text(p + Vector2(38, 159), "Second Wind", colors.heading)
 	hud._panel_text(p + Vector2(113, 159), "%d/2 uses" % rules.winds, colors.body)
-	hud._panel_text(p + Vector2(38, 173), "Heal 1d10+1 HP as a bonus action.", colors.muted)
+	hud._panel_text(p + Vector2(38, 173), "1d10+1 HP  •  Bonus action", colors.muted)
 
 
 static func _skills(hud, rules, p: Vector2, colors: Dictionary) -> void:
