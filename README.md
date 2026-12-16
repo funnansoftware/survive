@@ -58,7 +58,7 @@ Dice tumble above the character making the roll. Each face shows the natural rol
 
 ### Taking a turn
 
-Read the portraits at the top from left to right for initiative order. Once the dice land, each portrait keeps its place for the fight. The larger portrait with the gold arrow shows whose turn it is. Reactions leave the arrow in place. The boar's name and health appear below the portraits. Tap either Fighter portrait on your turn to open the sheet.
+Read the portraits at the top from left to right for initiative order. Once the dice land, each portrait keeps its place for the fight. The larger portrait with the gold arrow shows whose turn it is. Reactions leave the arrow in place. The boar’s name sits above its health bar, with current and maximum HP centered inside the bar. Tap either Fighter portrait on your turn to open the sheet.
 
 The action bar shows the round, remaining movement and a hint. During a roll, the result takes the place of that text.
 

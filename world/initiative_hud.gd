@@ -7,6 +7,7 @@ const SMALL := 26
 const STEP := 36
 const CLEARANCE := 58
 const BAR_WIDTH := 96
+const BAR_HEIGHT := 9
 const BOAR := Rect2(0, 0, 24, 24)
 const SMALL_BOAR := Rect2(24, 0, 18, 18)
 const SMALL_FIGHTER := Rect2(42, 0, 18, 18)
@@ -38,30 +39,31 @@ static func _portrait(hud, rect: Rect2, actor: Duel.Actor, active: bool) -> void
 		var face := SMALL_FIGHTER if fighter else (BOAR if active else SMALL_BOAR)
 		hud.draw_texture_rect_region(SHEET, well, face)
 	if active:
-		var arrow := Vector2(rect.get_center().x - ARROW.size.x / 2, rect.end.y - 1)
+		var arrow := Vector2(rect.get_center().x - ARROW.size.x / 2, well.end.y)
 		hud.draw_texture_rect_region(SHEET, Rect2(arrow, ARROW.size), ARROW)
 
 
 static func _enemy(hud, center: float, hp: int, maximum: int) -> void:
+	var bar := Rect2(center - BAR_WIDTH / 2, CLEARANCE - BAR_HEIGHT - 1, BAR_WIDTH, BAR_HEIGHT)
 	var name := "Wild Boar"
-	var value := "%d/%d" % [hp, maximum]
 	var font: Font = hud.FONT
 	var title_width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	var value_width := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	var start := floorf(center - (title_width + 6 + value_width) / 2)
-	hud._outlined_text(Vector2(start, 49), name, hud.PAPER)
-	hud._outlined_text(Vector2(start + title_width + 6, 49), value, Color("ffb6a2"))
+	hud._outlined_text(Vector2(floorf(center - title_width / 2), bar.position.y - 2), name, hud.PAPER)
 
-	var origin := Vector2(center - BAR_WIDTH / 2, 52)
+	hud.draw_rect(bar.grow(1), hud.INK)
+	hud.draw_rect(bar, Color("4e2031"))
 	var width := health_width(hp, maximum)
-	hud.draw_rect(Rect2(origin, Vector2(BAR_WIDTH, 4)).grow(1), hud.INK)
-	hud.draw_rect(Rect2(origin, Vector2(BAR_WIDTH, 4)), Color("4e2031"))
 	if width > 0:
-		hud.draw_rect(Rect2(origin, Vector2(width, 4)), Color("af2037"))
-		hud.draw_rect(Rect2(origin, Vector2(width, 3)), Color("df3c40"))
-		hud.draw_rect(Rect2(origin, Vector2(width, 1)), Color("ff8b63"))
+		hud.draw_rect(Rect2(bar.position, Vector2(width, BAR_HEIGHT)), Color("af2037"))
+		hud.draw_rect(Rect2(bar.position, Vector2(width, BAR_HEIGHT - 2)), Color("df3c40"))
+		hud.draw_rect(Rect2(bar.position, Vector2(width, 1)), Color("ff8b63"))
+
+	# The field font has seven rows of ink. Leave a pixel for the outline on both sides.
+	var value := "%d/%d" % [hp, maximum]
+	var value_width := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	hud._outlined_text(Vector2(floorf(center - value_width / 2), bar.end.y - 1), value, hud.PAPER)
 	for direction in [-1, 1]:
-		var p := Vector2(center + direction * (BAR_WIDTH / 2 + 7), 54)
+		var p := Vector2(center + direction * (BAR_WIDTH / 2 + 7), floorf(bar.get_center().y))
 		var size := Vector2(-direction * FINIAL.size.x, FINIAL.size.y)
 		hud.draw_texture_rect_region(SHEET, Rect2(p - FINIAL.size / 2, size), FINIAL)
 
