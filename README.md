@@ -30,17 +30,29 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 
 | Action | Touch or mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
-| Gather, pick up or mend | Tap or click anywhere in the field | E or Space | A |
+| Gather, chop, pick up or mend | Tap or click anywhere in the field | E or Space | A |
 | Toggle Sneak | Tap the eye above the backpack | Shift | Press the left stick |
 | Engage the nearby boar | Tap the boar | Q | X |
 | Open the pack | Tap the backpack | I or Tab | Y |
+| Switch between Pack and Craft | Tap the tab | R | Y while open |
+| Craft or switch equipment | Tap the action in the pack | E, Enter or Space | A |
 | Select a slot | Tap the slot | WASD or arrows | D-pad |
 | Put down a stack | Tap Put down | Q | X |
 | Change palette | Tap a color at the bottom of the pack | C | Left or right shoulder |
-| Close the pack | Tap × or outside the pack, or use Android Back | Esc, I or Tab | B or Y |
+| Close the pack | Tap × or outside the pack, or use Android Back | Esc, I or Tab | B |
 | Open settings | Tap the gear | Esc | Start |
 | Adjust volume | Tap or drag a slider | Up/down to select, left/right to adjust | D-pad |
 | Close settings | Tap × or outside the panel, or use Android Back | Esc | B or Start |
+
+### Crafting and woodcutting
+
+Pick up the stick at spawn, walk southeast to the stone on the lower bank of the large puddle, then cross the water to the cattails. Open the backpack, choose **Craft**, then **Craft & equip**. The stone axe uses one stick, one stone and one cattail. The pack can hold one axe. A full pack can still craft if using up an ingredient frees a slot.
+
+Find the open tree by the fence northeast of the puddle. When the axe icon appears at a trunk, tap anywhere in the field to start chopping. Moving stops the sequence after the current swing. You can come back and finish later. The Fighter's Strength and Woodcutting proficiency give six points of progress per hit. Sparse trees take two hits and yield two timber. Full trees take three hits and yield three. Stumps are walkable, and the cleared space opens up sight and movement in combat. Cuts and stumps last for the current field visit.
+
+Timber goes straight into the pack when the tree lands. If the full yield won't fit, pick it up by the stump later. At the west fence, one timber replaces the three sticks when available. You still need two cattails.
+
+Select the axe in **Pack** to switch between it and the Fighter's sword before combat. Dropping it also restores the sword. The sword deals 1d8 + 3 and applies Sap. The stone axe deals 1d6 + 3 and applies Vex, granting Advantage on the next attack against the boar through the end of your next turn. The character sheet follows the equipped weapon. Woodcutting proficiency, the recipe and harvesting are specific to Survive.
 
 ## The Fighter and the west fence
 
@@ -50,7 +62,7 @@ Tap the framed portrait on the left to inspect your level 1 Fighter. At full hea
 
 **Skills** shows all 18 skill bonuses, with trained skills highlighted.
 
-**Features** shows remaining Second Wind uses, the Defense fighting style, Sap mastery, weapon proficiencies, armor training and trained saves. Use **Wind** on the combat bar to heal.
+**Features** shows remaining Second Wind uses, the Defense fighting style, the active weapon mastery, weapon and tool proficiencies, armor training and trained saves. Use **Wind** on the combat bar to heal.
 
 **Guide** has quick controls and the SRD credit.
 
@@ -73,7 +85,7 @@ The same translucent red tint rises from the bottom of each portrait as that com
 The action bar shows the round, remaining movement and a hint. During a roll, the result takes the place of that text.
 
 - Tap a blue tile to move 5 feet per square. Amber mud costs 10 feet to enter. Trunks and the fence block routes. Corners cannot be cut diagonally.
-- Tap the boar or **Attack** to approach and attack if you have enough movement. A hit applies Sap. **Dodge** or **Flee** also spends your action. Leaving the boar's reach by moving normally can provoke an opportunity attack. Confirm that move a second time.
+- Tap the boar or **Attack** to approach and attack if you have enough movement. A hit applies the equipped weapon's mastery. **Dodge** or **Flee** also spends your action. Leaving the boar's reach by moving normally can provoke an opportunity attack. Confirm that move a second time.
 - **Wind** uses a bonus action and one of two Second Wind uses. Heal up to 1d10 + 1 HP, then take your regular action if you still have it.
 - **End turn** lets the boar pursue you. A straight 20-foot charge can knock you prone. You automatically spend half your speed getting up on your turn. At 6 HP or fewer, the boar gains Advantage on attacks. The roll display shows the chosen d20, modifier, total and result. “adv” and “dis” mark Advantage and Disadvantage.
 - **Flee** returns control where you stand. Leave the cone before the boar can spot you again. The boar keeps its position and wounds. If defeated, you recover at the crossroads with your pack. A fallen boar stays on the ground. Restarting resets the field.
@@ -106,6 +118,7 @@ The checked-in sheets are ready to use. To rebuild one, run its generator below 
 
 ```sh
 godot --headless --path . --script tools/art/traveller.gd
+godot --headless --path . --script tools/art/woodcraft.gd
 godot --headless --path . --script tools/art/fighter.gd
 godot --headless --path . --script tools/art/initiative.gd
 godot --headless --path . --script tools/art/boar.gd
@@ -117,6 +130,7 @@ python3 tools/art/dice.py  # NumPy and Pillow
 python3 tools/art/forage.py
 python3 tools/art/terrain.py
 python3 tools/art/encounter_audio.py
+python3 tools/art/woodcraft_audio.py
 ```
 
 ## Build and test

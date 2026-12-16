@@ -1,6 +1,7 @@
 extends RefCounted
 ## The sheet shares the pack's native pixel grid, palette and close button.
 const Dice := preload("res://world/roll_display.gd")
+const Pack := preload("res://world/inventory.gd")
 enum Page { FIGHTER, SKILLS, FEATURES, GUIDE }
 const TABS := ["Fighter", "Skills", "Features", "Guide"]
 const TAB_WIDTHS := [44, 39, 52, 39]
@@ -121,7 +122,7 @@ static func _stats(hud, rules, p: Vector2, colors: Dictionary) -> void:
 	hud.draw_rect(Rect2(p + Vector2(15, 117), Vector2(186, 1)), colors.line)
 	var strength: int = rules.modifier(rules.Ability.STR)
 	_roll(hud, p + Vector2(46, 153), "Attack", 20, strength + rules.PROFICIENCY)
-	_roll(hud, p + Vector2(108, 153), "Damage", rules.DAMAGE_DIE, strength)
+	_roll(hud, p + Vector2(108, 153), "Damage", rules.damage_die, strength)
 	_roll(hud, p + Vector2(170, 153), "Initiative", 20, rules.modifier(rules.Ability.DEX))
 
 
@@ -154,20 +155,26 @@ static func _features(hud, rules, p: Vector2, colors: Dictionary) -> void:
 	hud._panel_text(p + Vector2(38, 68), "Defense style", colors.heading)
 	hud._panel_text(p + Vector2(38, 81), "+%d AC while armored" % rules.DEFENSE_BONUS, colors.body)
 
-	hud._fighter_icon(1, p + Vector2(23, 110))
-	hud._panel_text(p + Vector2(38, 99), "Sap mastery", colors.heading)
-	hud._panel_text(p + Vector2(38, 112), "After a hit, the target rolls its", colors.body)
-	hud._panel_text(p + Vector2(38, 124), "next attack with disadvantage.", colors.body)
+	if rules.wielding_axe:
+		hud._image(Pack.Item.AXE, p + Vector2(23, 110), true)
+		hud._panel_text(p + Vector2(38, 99), "Vex mastery  •  Stone axe", colors.heading)
+		hud._panel_text(p + Vector2(38, 112), "Hit to gain advantage on your", colors.body)
+		hud._panel_text(p + Vector2(38, 124), "next attack against that foe.", colors.body)
+	else:
+		hud._fighter_icon(1, p + Vector2(23, 110))
+		hud._panel_text(p + Vector2(38, 99), "Sap mastery  •  Sword", colors.heading)
+		hud._panel_text(p + Vector2(38, 112), "After a hit, the target rolls its", colors.body)
+		hud._panel_text(p + Vector2(38, 124), "next attack with disadvantage.", colors.body)
 
 	hud.draw_rect(Rect2(p + Vector2(15, 138), Vector2(186, 1)), colors.line)
 	hud._panel_text(p + Vector2(15, 143), "Proficiencies", colors.heading)
 	var saves := PackedStringArray()
 	for ability in rules.SAVE_PROFICIENCIES:
 		saves.append(rules.ABILITIES[ability])
-	var names := ["Weapons", "Armor", "Saves"]
-	var groups := [rules.WEAPON_PROFICIENCIES, rules.ARMOR_TRAINING, saves]
+	var names := ["Weapons", "Armor", "Saves", "Tools"]
+	var groups := [rules.WEAPON_PROFICIENCIES, rules.ARMOR_TRAINING, saves, rules.TOOL_PROFICIENCIES]
 	for i in names.size():
-		var y := 156 + 13 * i
+		var y := 154 + 10 * i
 		hud._panel_text(p + Vector2(15, y), names[i], colors.muted)
 		_right(hud, p + Vector2(201, y), " • ".join(groups[i]), colors.body)
 

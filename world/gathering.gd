@@ -6,11 +6,16 @@ signal notice(message: String, icon: int)
 signal collected(item: int, amount: int, feet: Vector2)
 
 const Pack := preload("res://world/inventory.gd")
+const FieldTree := preload("res://world/tree.gd")
+const Fighter := preload("res://rules/fighter.gd")
 const ATLAS := preload("res://art/forage/items.png")
-const HAMMER := 6
+const WOODCRAFT := preload("res://art/forage/woodcraft.png")
+# Non-item notices have their own IDs outside the item catalogue.
+const BAG := -2
+const HAMMER := -3
+enum Action { PICKUP, MEND, CHOP }
 const REACH := 28.0
-const PICKUP_TIME := 0.55
-const REPAIR_TIME := 0.95
+const DURATION := {Action.PICKUP: 0.55, Action.MEND: 0.95, Action.CHOP: 0.68}
 const CONTACT := 0.55
 const PATCHES := {
 	Pack.Item.STICK: [
@@ -42,14 +47,18 @@ const PATCHES := {
 }
 
 class Spot:
+	var action: Action
 	var item: int
 	var sprite: Node2D
 	var amount := 1
 	var dropped := false
+	var hardness := 0
+	var cut := 0
 
-	func _init(kind: int, node: Node2D) -> void:
+	func _init(kind: int, node: Node2D, verb := Action.PICKUP) -> void:
 		item = kind
 		sprite = node
+		action = verb
 
 var pack := Pack.new()
 var repaired := false
@@ -62,7 +71,8 @@ var _player: CharacterBody2D
 var _scenery: Node2D
 var _audio: Node
 var _direction := Vector2.ZERO
-var _duration := PICKUP_TIME
+var _action := Action.PICKUP
+var _falling: Spot
 var _bounds: Vector2
 var _last_feet := Vector2.INF
 var _clock := 0.0
@@ -83,15 +93,40 @@ func setup(actors: Node2D, scenery, audio: Node, bounds: Vector2) -> void:
 			_sites.append(Spot.new(kind, sprite))
 	for plant in scenery.cattails:
 		_sites.append(Spot.new(Pack.Item.CATTAIL, plant))
-	_sites.append(Spot.new(HAMMER, scenery.west_fence))
+	_sites.append(Spot.new(-1, scenery.west_fence, Action.MEND))
+	for tree: Sprite2D in scenery.trees:
+		var site := Spot.new(Pack.Item.TIMBER, tree, Action.CHOP)
+		site.amount = 2 if tree.position in scenery.SPARSE else 3
+		site.hardness = site.amount * 6
+		_sites.append(site)
+	pack.changed.connect(_pack_changed)
 	_find_target()
+
+
+func _pack_changed() -> void:
+	if not busy and visible:
+		_find_target()
+		queue_redraw()
+
+
+func craft(item: int) -> bool:
+	if busy or not pack.craft(item):
+		return false
+	_audio.cue("craft")
+	return true
+
+
+func fence_recipe() -> Dictionary:
+	return Pack.TIMBER_REPAIR if pack.count(Pack.Item.TIMBER) else Pack.REPAIR
 
 
 func _sprite(item: int, row: int, point: Vector2) -> Sprite2D:
 	var sprite := Sprite2D.new()
-	sprite.texture = ATLAS
+	var crafted := item in [Pack.Item.AXE, Pack.Item.TIMBER]
+	sprite.texture = WOODCRAFT if crafted else ATLAS
 	sprite.region_enabled = true
-	sprite.region_rect = Rect2(item * 24, row * 24, 24, 24)
+	var column := item - Pack.Item.AXE if crafted else item
+	sprite.region_rect = Rect2(column * 24, row * 24, 24, 24)
 	sprite.offset.y = -12
 	if row != 0:
 		# Let the gold focus highlight stand out from the rain-darkened ground.
@@ -109,8 +144,13 @@ func _find_target() -> void:
 	var best := INF
 	for site in _sites:
 		var d := _player.position.distance_squared_to(site.sprite.position)
-		var reach := 36.0 if site.item == HAMMER else REACH
-		if d <= reach * reach and d < best:
+		var reach := 36.0 if site.action == Action.MEND else REACH
+		if d > reach * reach:
+			continue
+		# Never hide a reachable pickup behind a tree we cannot cut.
+		if site.action == Action.CHOP and pack.equipped != Pack.Item.AXE:
+			d += reach * reach
+		if d < best:
 			best = d
 			closest = site
 	_focus(closest)
@@ -119,11 +159,11 @@ func _find_target() -> void:
 func _focus(site: Spot) -> void:
 	if site == target:
 		return
-	if target and is_instance_valid(target.sprite):
+	if target and target.action != Action.CHOP and is_instance_valid(target.sprite):
 		target.sprite.self_modulate = Color.WHITE
 	target = site
 	queue_redraw()
-	if target:
+	if target and target.action != Action.CHOP:
 		target.sprite.self_modulate = Color(1.32, 1.23, 1.08)
 
 
@@ -131,20 +171,31 @@ func interact() -> void:
 	if busy or not target:
 		return
 	var diff := target.sprite.position - _player.position
-	if target.item == HAMMER:
-		if not pack.has_materials(Pack.REPAIR):
-			notice.emit("Need 3 sticks and 2 cattails", HAMMER)
-			return
-		# Don't close the new collision shape around the player's feet.
-		if absf(diff.y) < 9.0:
-			notice.emit("Stand above or below the gap", HAMMER)
-			return
-	elif not pack.can_add(target.item, target.amount):
-		notice.emit("Pack full. Put down a stack.", 5)
-		return
+	match target.action:
+		Action.CHOP:
+			if pack.equipped != Pack.Item.AXE:
+				var hint := "Equip your axe in the pack" if pack.count(Pack.Item.AXE) else "Craft a stone axe in the pack"
+				notice.emit(hint, Pack.Item.AXE)
+				return
+		Action.MEND:
+			if not pack.has_materials(fence_recipe()):
+				var wood := "1 timber" if pack.count(Pack.Item.TIMBER) else "3 sticks"
+				notice.emit("Need %s and 2 cattails" % wood, HAMMER)
+				return
+			# Don't close the new collision shape around the player's feet.
+			if absf(diff.y) < 9.0:
+				notice.emit("Stand above or below the gap", HAMMER)
+				return
+		Action.PICKUP:
+			if target.item == Pack.Item.AXE and pack.count(Pack.Item.AXE):
+				notice.emit("Already carrying a stone axe", Pack.Item.AXE)
+				return
+			if not pack.can_add(target.item, target.amount):
+				notice.emit("Pack full. Put down a stack.", BAG)
+				return
 	_direction = diff.normalized()
 	progress = 0.0
-	_duration = REPAIR_TIME if target.item == HAMMER else PICKUP_TIME
+	_action = target.action
 	busy = true
 
 
@@ -153,16 +204,20 @@ func drop(index: int) -> void:
 		return
 	var point := _drop_point()
 	if not point.is_finite():
-		notice.emit("Move to a clear spot first", 5)
+		notice.emit("Move to a clear spot first", BAG)
 		return
 	var stack := pack.take_slot(index)
 	if not stack:
 		return
-	var site := Spot.new(stack.item, _sprite(stack.item, 0, point))
-	site.amount = stack.count
+	_loose_stack(stack.item, stack.count, point)
+	_find_target()
+
+
+func _loose_stack(item: int, amount: int, point: Vector2) -> void:
+	var site := Spot.new(item, _sprite(item, 0, point))
+	site.amount = amount
 	site.dropped = true
 	_sites.append(site)
-	_find_target()
 
 
 func _drop_point() -> Vector2:
@@ -185,8 +240,8 @@ func _drop_point() -> Vector2:
 func _apply() -> void:
 	var item := target.item
 	var point := target.sprite.position
-	if item == HAMMER:
-		if not pack.consume(Pack.REPAIR):
+	if target.action == Action.MEND:
+		if not pack.consume(fence_recipe()):
 			return
 		_scenery.mend_fence()
 		repaired = true
@@ -209,16 +264,53 @@ func _apply() -> void:
 	_focus(null)
 
 
-func advance(delta: float, hero, reflection) -> void:
+func _strike() -> void:
+	target.cut = mini(target.hardness, target.cut + Fighter.chop_power())
+	var felled := target.cut == target.hardness
+	_audio.cue("chop")
+	_scenery.hit_tree(target.sprite, _direction, felled)
+	if felled:
+		_audio.cue("fell")
+		_falling = target
+		_sites.erase(target)
+		_focus(null)
+
+
+func _land() -> void:
+	if pack.add(_falling.item, _falling.amount):
+		collected.emit(_falling.item, _falling.amount, _player.position)
+	else:
+		_loose_stack(_falling.item, _falling.amount, _falling.sprite.position + Vector2(0, 5))
+		notice.emit("Pack full. Timber by the stump.", BAG)
+	_falling = null
+
+
+func advance(delta: float, hero, reflection, moving := false) -> void:
 	_clock += delta
 	_age += delta
 	if busy:
 		var before := progress
-		progress += delta / _duration
-		hero.gather(_direction, progress)
-		reflection.gather(_direction, progress)
-		if before < CONTACT and progress >= CONTACT:
-			_apply()
+		var duration: float = DURATION[_action]
+		progress += delta / duration
+		if _action == Action.CHOP:
+			hero.chop(_direction, minf(progress, 1.0))
+			reflection.chop(_direction, minf(progress, 1.0))
+			if before < 0.30 and progress >= 0.30:
+				_audio.cue("swing")
+			if before < CONTACT and progress >= CONTACT:
+				_strike()
+			if _falling:
+				if (progress - CONTACT) * duration < FieldTree.IMPACT:
+					return
+				_land()
+			elif progress >= 1.0 and not moving:
+				# One tap keeps chopping. Moving between swings saves the cut.
+				progress = 0.0
+		else:
+			hero.gather(_direction, progress)
+			reflection.gather(_direction, progress)
+			if before < CONTACT and progress >= CONTACT:
+				_apply()
 		if progress >= 1.0:
 			busy = false
 			_find_target()
@@ -229,9 +321,11 @@ func advance(delta: float, hero, reflection) -> void:
 
 
 func _draw() -> void:
-	if target and not busy:
+	if target and target.action == Action.CHOP:
+		_tree_marker()
+	elif target and not busy:
 		var height := 32 if target.item == Pack.Item.CATTAIL else 26
-		if target.item == HAMMER:
+		if target.action == Action.MEND:
 			height = 21
 		var p := target.sprite.position + Vector2(0, -height + roundf(sin(_clock * 4) * 1.5))
 		for y in 4:
@@ -247,3 +341,22 @@ func _draw() -> void:
 			var color := Color("ffe491") if i % 2 else Color("fff5d1")
 			color.a = 1.0 - t * t
 			draw_rect(Rect2(p.round(), Vector2(2, 2) if t < 0.45 else Vector2.ONE), color)
+
+
+func _tree_marker() -> void:
+	var trunk := target.sprite.position
+	# Keep the marker on the side away from the traveller's hood.
+	var side := -1 if _player.position.x > trunk.x else 1
+	var center := trunk + Vector2(side * 12, -28)
+	if not busy:
+		var p := center + Vector2(0, roundf(sin(_clock * 4) * 1.5))
+		var ready := pack.equipped == Pack.Item.AXE
+		var tint := Color.WHITE if ready else Color("c6c0b7ce")
+		draw_texture_rect_region(WOODCRAFT, Rect2(p - Vector2(8, 8), Vector2(16, 16)),
+			Rect2(0, 24, 16, 16), tint)
+	if target.cut > 0 or busy:
+		var start := center + Vector2(-11, 10)
+		draw_rect(Rect2(start, Vector2(22, 5)), Color("211821"))
+		draw_rect(Rect2(start + Vector2.ONE, Vector2(20, 3)), Color("734a34"))
+		var fill := roundi(20.0 * target.cut / target.hardness)
+		draw_rect(Rect2(start + Vector2.ONE, Vector2(fill, 3)), Color("ffd77a"))

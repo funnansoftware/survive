@@ -1,6 +1,7 @@
 extends Node2D
 ## All coordinates are world pixels. The player's origin is between the boots.
 const Hero := preload("res://actors/hero.gd")
+const Pack := preload("res://world/inventory.gd")
 const WATER := preload("res://art/field/water.png")
 const WALK_SPEED := 94.0
 const SNEAK_SPEED := WALK_SPEED * 0.55
@@ -44,6 +45,8 @@ func _ready() -> void:
 	hud.setup(gathering, controls, encounter)
 	rain.setup(WATER)
 	encounter.setup(self, mirror)
+	gathering.pack.changed.connect(_equipment_changed)
+	$Scenery.tree_felled.connect(encounter._update_sight)
 	follow_position = player.position + FOCUS
 	camera.limit_right = int(size.x)
 	camera.limit_bottom = int(size.y)
@@ -58,6 +61,13 @@ func _ready() -> void:
 	tint.material = shade
 	$Interface.add_child(tint)
 	$Interface.move_child(tint, 0)
+
+
+func _equipment_changed() -> void:
+	var axe: bool = gathering.pack.equipped == Pack.Item.AXE
+	hero.axe_equipped = axe
+	reflection.axe_equipped = axe
+	encounter.rules.wielding_axe = axe
 
 
 func _resize() -> void:
@@ -95,14 +105,15 @@ func _physics_process(delta: float) -> void:
 		return
 	var before := player.position
 	var speed := SNEAK_SPEED if encounter.sneaking else WALK_SPEED
-	player.velocity = Vector2.ZERO if gathering.busy or hud.open or encounter.active else controls.movement() * speed
+	var movement: Vector2 = controls.movement()
+	player.velocity = Vector2.ZERO if gathering.busy or hud.open or encounter.active else movement * speed
 	if not player.velocity.is_zero_approx():
 		player.move_and_slide()
 	player.position = player.position.clamp(Vector2(16, 36), size - Vector2(16, 9))
 	encounter.advance(delta)
 	_update_pose(before, delta)
 	if not encounter.active:
-		gathering.advance(delta, hero, reflection)
+		gathering.advance(delta, hero, reflection, not movement.is_zero_approx())
 	_follow(delta)
 	var view := get_viewport_rect().size / camera.zoom
 	rain.advance(delta, Rect2(camera.position - view * 0.5, view))

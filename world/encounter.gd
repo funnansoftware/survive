@@ -432,7 +432,10 @@ func act(index: int) -> void:
 			await _attack()
 			if active:
 				reach = duel.reachable()
-				hint = "Sap applied. Move or end turn." if rules.sapped else "Miss. Move or end turn."
+				if rules.vexed:
+					hint = "Vex applied. Move or end turn."
+				else:
+					hint = "Sap applied. Move or end turn." if rules.sapped else "Miss. Move or end turn."
 		Action.DODGE:
 			duel.dodge()
 			log_line = "Dodge    Harder to hit until your turn"
@@ -547,7 +550,7 @@ func _attack(charge := false, reaction := false) -> void:
 	if _contact:
 		# Let the attack die settle first, then show all of the damage dice.
 		await _play("recover", 0.28)
-		dice.toss(rules.DAMAGE_DIE if pc else 6, hit.damage_rolls)
+		dice.toss(rules.damage_die if pc else 6, hit.damage_rolls)
 		await _play("damage", RollDisplay.SPIN + 0.18)
 	if not duel.alive():
 		hint = "Defeated" if rules.hp == 0 else "Boar defeated"
@@ -583,6 +586,7 @@ func _leave() -> void:
 		_update_sight()
 		_disengaged = sight.contains(_player.position)
 	rules.sapped = false
+	rules.vexed = false
 	rules.prone = false
 	rules.dodging = false
 	rules.reaction = true

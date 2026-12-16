@@ -22,7 +22,7 @@ var action: bool
 var bonus: bool
 var feet: int
 var stood: bool
-var _applied_sap := false
+var _applied_mastery := false
 
 
 func _init(fighter: Fighter, board: BattleGrid, pc_cell: Vector2i, boar_cell: Vector2i) -> void:
@@ -48,7 +48,7 @@ func _begin_turn() -> void:
 		feet = 15 if stood else 30
 		rules.prone = false
 		rules.dodging = false
-		_applied_sap = false
+		_applied_mastery = false
 	else:
 		feet = 40
 		rules.reaction = true
@@ -57,9 +57,10 @@ func _begin_turn() -> void:
 func end_turn() -> void:
 	if not alive():
 		return
-	# An unused Sap expires at the end of the fighter's next turn.
-	if player_turn and not _applied_sap:
+	# Unused Sap or Vex expires at the end of the fighter's next turn.
+	if player_turn and not _applied_mastery:
 		rules.sapped = false
+		rules.vexed = false
 	turn_index = (turn_index + 1) % turn_order.size()
 	if turn_index == 0:
 		round_number += 1
@@ -127,7 +128,7 @@ func attack(charge := false) -> Dictionary:
 	if not player_turn:
 		return rules.gore(charge)
 	var result := rules.strike()
-	_applied_sap = result.success
+	_applied_mastery = result.success
 	return result
 
 

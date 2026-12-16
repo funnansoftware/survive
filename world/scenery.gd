@@ -1,5 +1,7 @@
 extends Node2D
 
+signal tree_felled
+
 const TREES := [
 	preload("res://art/grove/tree1.png"),
 	preload("res://art/grove/tree2.png"),
@@ -60,9 +62,11 @@ const RAILS := [
 
 const LeafLitter := preload("res://world/leaf_litter.gd")
 const Plant := preload("res://world/plant.gd")
+const FieldTree := preload("res://world/tree.gd")
 
 var _plants: Array[Plant] = []
 var cattails: Array[Plant] = []
+var trees: Array[Sprite2D] = []
 var west_fence: Sprite2D
 var _wind := ShaderMaterial.new()
 var _canopy := ShaderMaterial.new()
@@ -97,9 +101,10 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial,
 		var sparse := point in SPARSE
 		if sparse:
 			style = 3
-		var tree := _prop(TREES[style], point, Vector2(20, 10), rng.randf() < 0.3)
+		var tree := _prop(TREES[style], point, Vector2(20, 10), rng.randf() < 0.3) as FieldTree
 		tree.material = _canopy
-		shadow(self, point + Vector2(7, -2), 35 if sparse else 47, 13)
+		tree.crown_shadow = shadow(self, point + Vector2(7, -2), 35 if sparse else 47, 13)
+		trees.append(tree)
 		shadow(self, point, 22, 6)
 		for side in [-1, 1]:
 			var base := point + Vector2(rng.randi_range(18, 34) * side, rng.randi_range(-12, 5))
@@ -179,6 +184,15 @@ func mend_fence() -> void:
 	_block(west_fence, Vector2(42, 5), Vector2.ZERO)
 
 
+func hit_tree(tree: Sprite2D, direction: Vector2, felled: bool) -> void:
+	if tree not in trees:
+		return
+	(tree as FieldTree).hit(direction, felled)
+	if felled:
+		trees.erase(tree)
+		tree_felled.emit()
+
+
 func _block(sprite: Sprite2D, size: Vector2, center: Vector2) -> void:
 	var body := StaticBody2D.new()
 	var hit := CollisionShape2D.new()
@@ -191,7 +205,7 @@ func _block(sprite: Sprite2D, size: Vector2, center: Vector2) -> void:
 
 
 func _prop(texture: Texture2D, point: Vector2, collision := Vector2.ZERO, flipped := false) -> Sprite2D:
-	var sprite := Sprite2D.new()
+	var sprite := FieldTree.new() if texture in TREES else Sprite2D.new()
 	sprite.texture = texture
 	sprite.flip_h = flipped
 	sprite.position = point
@@ -208,6 +222,8 @@ func _prop(texture: Texture2D, point: Vector2, collision := Vector2.ZERO, flippe
 		inverted.scale.y = -0.88
 		inverted.material = _mirror_material
 		_mirrors.add_child(inverted)
+		if sprite is FieldTree:
+			sprite.reflection = inverted
 		if texture == preload("res://art/forage/broken_rail.png"):
 			sprite.texture_changed.connect(func(): inverted.texture = sprite.texture)
 	return sprite
@@ -226,12 +242,13 @@ func _radial(color: Color, core: float) -> GradientTexture2D:
 	return texture
 
 
-func shadow(parent: Node, point: Vector2, width: float, height: float) -> void:
+func shadow(parent: Node, point: Vector2, width: float, height: float) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.texture = _shadow
 	sprite.position = point
 	sprite.scale = Vector2(width, height) / 32.0
 	parent.add_child(sprite)
+	return sprite
 
 
 func _physics_process(delta: float) -> void:

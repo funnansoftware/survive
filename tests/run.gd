@@ -90,6 +90,12 @@ func _run() -> void:
 	_test_palettes(field)
 	await preload("res://tests/encounter.gd").run(self, field, check)
 	field.queue_free()
+	await process_frame
+	field = load("res://world/field.tscn").instantiate()
+	root.add_child(field)
+	await physics_frame
+	await preload("res://tests/woodcraft.gd").run(self, field, check)
+	field.queue_free()
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
 

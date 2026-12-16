@@ -60,7 +60,9 @@ const PALETTES := [
 	{body=PAPER, heading=GOLD, muted=Color("c3c7ac"), ready=Color("adeda1"),
 		shadow=INK, line=Color("6f6951"), sample=Color("846047"), accent=GOLD},
 ]
+# Utility columns in the original supplies atlas, independent of item IDs.
 const BAG := 5
+const HAMMER := 6
 const PANEL := Vector2(216, 236)
 const GOAL := Rect2(8, 8, 110, 39)
 
@@ -105,6 +107,7 @@ var left_handed: bool:
 	get: return _controls.touch_device and settings.left_handed
 
 var selected := 0
+var crafting := false
 var theme_index := 0
 var _colors: Dictionary = PALETTES[0]
 var _field: Gathering
@@ -243,6 +246,18 @@ func _slot(index: int) -> Rect2:
 	return Rect2(_panel().position + Vector2(15 + index % 4 * 48, 41 + (index >> 2) * 47), Vector2(42, 42))
 
 
+func _pack_tab(craft: bool) -> Rect2:
+	return Rect2(_panel().position + Vector2(105 if craft else 14, 8), Vector2(71 if craft else 86, 28))
+
+
+func _craft_button() -> Rect2:
+	return Rect2(_panel().position + Vector2(15, 190), Vector2(186, 34))
+
+
+func _equip_button() -> Rect2:
+	return Rect2(_panel().position + Vector2(14, 166), Vector2(88, 27))
+
+
 func _drop_button() -> Rect2:
 	return Rect2(_panel().position + Vector2(106, 166), Vector2(96, 27))
 
@@ -256,6 +271,7 @@ func toggle(menu := Menu.PACK, member := 0) -> void:
 		return
 	_finish_slider()
 	_menu = Menu.NONE if open else menu
+	crafting = false
 	_settings_row = 0
 	sheet_page = FighterSheet.Page.FIGHTER
 	sheet_member = member
@@ -292,6 +308,23 @@ func _drop() -> void:
 		_field.drop(selected)
 
 
+func _pack_action() -> void:
+	var pack := _field.pack
+	if not crafting:
+		pack.toggle_equip(selected)
+		return
+	# Stay on the recipe so a second tap cannot drop or unequip a new axe.
+	if pack.count(Pack.Item.AXE) > 0:
+		crafting = false
+	elif not _field.craft(Pack.Item.AXE):
+		return
+	for i in Pack.CAPACITY:
+		if pack.slots[i] and pack.slots[i].item == Pack.Item.AXE:
+			selected = i
+			break
+	queue_redraw()
+
+
 func _dismiss_at(point: Vector2) -> bool:
 	var panel := _panel()
 	return not panel.has_point(point) or Rect2(panel.position + Vector2(179, 1), Vector2(36, 36)).has_point(point)
@@ -301,6 +334,14 @@ func _tap(point: Vector2) -> bool:
 	if open:
 		if _dismiss_at(point):
 			toggle()
+		elif _pack_tab(not crafting).grow(2).has_point(point):
+			crafting = not crafting
+			queue_redraw()
+		elif crafting:
+			if _craft_button().has_point(point):
+				_pack_action()
+		elif _equip_button().has_point(point):
+			_pack_action()
 		elif _drop_button().has_point(point):
 			_drop()
 		else:
@@ -319,9 +360,10 @@ func _tap(point: Vector2) -> bool:
 	elif _bag_button().grow(2).has_point(point):
 		toggle()
 	elif not _field.repaired and _goal_rect().has_point(point):
-		if _field.pack.has_materials(Pack.REPAIR):
+		var recipe := _field.fence_recipe()
+		if _field.pack.has_materials(recipe):
 			_notify("Mend the gap by the west sign", Gathering.HAMMER)
-		elif _field.pack.count(Pack.Item.STICK) < Pack.REPAIR[Pack.Item.STICK]:
+		elif _field.pack.count(Pack.Item.STICK) < recipe.get(Pack.Item.STICK, 0):
 			_notify("Follow the path west for sticks", Pack.Item.STICK)
 		else:
 			_notify("Cut cattails along the banks", Pack.Item.CATTAIL)
@@ -503,12 +545,18 @@ func handle(event: InputEvent) -> bool:
 		var step := -1 if pad == JOY_BUTTON_LEFT_SHOULDER else 1
 		_choose_theme(posmod(theme_index + step, THEMES.size()))
 		return true
-	if key in [KEY_I, KEY_TAB] or pad == JOY_BUTTON_Y:
+	if key in [KEY_I, KEY_TAB] or (not open and pad == JOY_BUTTON_Y):
 		toggle()
 		return true
 	if open:
 		if key == KEY_ESCAPE or pad == JOY_BUTTON_B:
 			toggle()
+		elif key == KEY_R or pad == JOY_BUTTON_Y:
+			crafting = not crafting
+		elif key in [KEY_E, KEY_ENTER, KEY_SPACE] or pad == JOY_BUTTON_A:
+			_pack_action()
+		elif crafting:
+			return true
 		elif key == KEY_Q or pad == JOY_BUTTON_X:
 			_drop()
 		elif key in [KEY_A, KEY_LEFT] or pad == JOY_BUTTON_DPAD_LEFT:
@@ -540,12 +588,21 @@ func _center(rect: Rect2, value: String, color := PAPER) -> void:
 
 
 func _image(item: int, center: Vector2, small := false, tint := Color.WHITE) -> void:
-	# Both sheets have a native drawing size. Never resample an inventory icon.
+	# Use native icon sizes, including the smaller row for floating loot.
 	var sheet := ICONS if small else Gathering.ATLAS
 	var side := 16 if small else 24
 	var size := Vector2(side, side)
+	var row := 0
+	if item == Pack.Item.AXE or item == Pack.Item.TIMBER:
+		sheet = Gathering.WOODCRAFT
+		item -= Pack.Item.AXE
+		row = 24 if small else 0
+	elif item == Gathering.BAG:
+		item = BAG
+	elif item == Gathering.HAMMER:
+		item = HAMMER
 	draw_texture_rect_region(sheet, Rect2((center - size / 2).round(), size),
-		Rect2(Vector2(item * side, 0), size), tint)
+		Rect2(Vector2(item * side, row), size), tint)
 
 
 func _outlined_text(baseline: Vector2, value: String, color: Color) -> void:
@@ -622,7 +679,8 @@ func _draw() -> void:
 
 
 func _draw_goal() -> void:
-	var ready := _field.pack.has_materials(Pack.REPAIR)
+	var recipe := _field.fence_recipe()
+	var ready := _field.pack.has_materials(recipe)
 	var goal := _goal_rect()
 	_box(goal)
 	_vines(goal, GOAL_VINES)
@@ -630,9 +688,9 @@ func _draw_goal() -> void:
 	_image(Gathering.HAMMER, p + Vector2(14, 12), true)
 	_panel_text(p + Vector2(25, 7), "Mend west fence", _colors.ready if ready else _colors.heading)
 	var x := 17
-	for item in Pack.REPAIR:
+	for item in recipe:
 		var n := _field.pack.count(item)
-		var needed: int = Pack.REPAIR[item]
+		var needed: int = recipe[item]
 		_image(item, p + Vector2(x, 26), true)
 		_panel_text(p + Vector2(x + 12, 21), "%d/%d" % [mini(n, needed), needed],
 			_colors.ready if n >= needed else _colors.body)
@@ -688,7 +746,7 @@ func _draw_corner(hit: Rect2, gear: bool) -> void:
 	if gear:
 		_gear(center)
 	else:
-		_image(BAG, center)
+		_image(Gathering.BAG, center)
 	var shortcut := _hint("Esc", "Start") if gear else _hint("I", "Y")
 	if shortcut:
 		_center(Rect2(center + Vector2(-21, 13), Vector2(42, 11)), shortcut, _colors.accent)
@@ -775,32 +833,111 @@ func _draw_slider(index: int) -> void:
 
 
 func _draw_pack(p: Vector2) -> void:
-	_image(BAG, p + Vector2(21, 18))
-	_panel_text(p + Vector2(39, 13), "Field pack", _colors.heading)
-	var filled := Pack.CAPACITY - _field.pack.slots.count(null)
-	_panel_text(p + Vector2(128, 13), "%d / %d" % [filled, Pack.CAPACITY], _colors.muted)
+	var pack := _field.pack
+	var filled := Pack.CAPACITY - pack.slots.count(null)
+	for craft: bool in [false, true]:
+		var tab := _pack_tab(craft)
+		var active := crafting == craft
+		var title := "Craft" if craft else "Pack"
+		if not active:
+			title = _hint("R  ", "Y  ") + title
+		elif not craft:
+			title += " %d/%d" % [filled, Pack.CAPACITY]
+		_box(tab, Frame.SELECTED if active else Frame.BUTTON)
+		_image(Gathering.HAMMER if craft else Gathering.BAG, tab.position + Vector2(15, 14), true)
+		_center(tab.grow_individual(-18, 0, 0, 0), title, _colors.accent if active else PAPER)
+	if crafting:
+		_draw_recipe(p)
+		return
 	for i in Pack.CAPACITY:
 		var r := _slot(i)
-		var slot := _field.pack.slots[i]
+		var slot := pack.slots[i]
 		_box(r, Frame.SELECTED if i == selected else Frame.POCKET)
 		if slot:
 			_image(slot.item, r.get_center() - Vector2(1, 3))
-			_text(r.end - Vector2(11, 13), str(slot.count))
+			if slot.item == pack.equipped:
+				_checkmark(r.end - Vector2(13, 7))
+			elif slot.item != Pack.Item.AXE:
+				_text(r.end - Vector2(11, 13), str(slot.count))
 		else:
 			draw_rect(Rect2(r.get_center() - Vector2.ONE, Vector2(2, 2)), _colors.line)
 	draw_rect(Rect2(p + Vector2(15, 136), Vector2(186, 1)), _colors.line)
-	var stack := _field.pack.slots[selected]
+	var stack := pack.slots[selected]
 	if stack:
 		_panel_text(p + Vector2(16, 141), Pack.NAMES[stack.item], _colors.heading)
-		_panel_text(p + Vector2(165, 141), "%d / %d" % [stack.count, Pack.LIMIT], _colors.muted)
+		if stack.item == Pack.Item.AXE:
+			var equipped := pack.equipped == stack.item
+			var status := "Axe equipped" if equipped else "Sword equipped"
+			_panel_text(p + Vector2(126, 141), status, _colors.ready if equipped else _colors.muted)
+			_box(_equip_button(), Frame.BUTTON)
+			_center(_equip_button(), _hint("E  ", "A  ") + ("Use sword" if equipped else "Equip axe"))
+		else:
+			_panel_text(p + Vector2(165, 141), "%d / %d" % [stack.count, Pack.LIMIT], _colors.muted)
 		_panel_text(p + Vector2(16, 153), Pack.NOTES[stack.item], _colors.muted)
 		_box(_drop_button(), Frame.BUTTON)
 		_center(_drop_button(), _hint("Q  ", "X  ") + "Put down")
 	else:
 		_panel_text(p + Vector2(16, 141), "Empty slot", _colors.muted)
 		_panel_text(p + Vector2(16, 153), "Gather items out in the field.", _colors.muted)
-	_panel_text(p + Vector2(16, 175), _hint("Esc  Close", "B  Close"), _colors.muted)
+	if not stack or stack.item != Pack.Item.AXE:
+		_panel_text(p + Vector2(16, 175), _hint("Esc  Close", "B  Close"), _colors.muted)
 	_draw_swatches(p)
+
+
+func _draw_recipe(p: Vector2) -> void:
+	var pack := _field.pack
+	var axe := Pack.Item.AXE
+	var owned := pack.count(axe) > 0
+	var ready := pack.can_craft(axe)
+	var preview := Rect2(p + Vector2(15, 44), Vector2(42, 42))
+	_box(preview, Frame.SELECTED if owned else Frame.POCKET)
+	_image(axe, preview.get_center())
+	_panel_text(p + Vector2(64, 52), Pack.NAMES[axe], _colors.heading)
+	_panel_text(p + Vector2(64, 67), Pack.NOTES[axe], _colors.body)
+	draw_rect(Rect2(p + Vector2(15, 93), Vector2(186, 1)), _colors.line)
+	var x := 15
+	for item in Pack.AXE_RECIPE:
+		var have := pack.count(item)
+		var need: int = Pack.AXE_RECIPE[item]
+		var card := Rect2(p + Vector2(x, 101), Vector2(54, 60))
+		_box(card, Frame.POCKET)
+		_center(Rect2(card.position + Vector2(0, 6), Vector2(54, 11)), Pack.NAMES[item])
+		_image(item, card.get_center())
+		var counts := "%d/%d" % [have, need]
+		_center(Rect2(card.position + Vector2(0, 43), Vector2(54, 11)), counts,
+			_colors.accent if have >= need else PAPER)
+		if have >= need:
+			_checkmark(card.end - Vector2(13, 9))
+		x += 66
+	var hint := "Free a slot in your pack."
+	if pack.equipped == axe:
+		var action := _hint("Press E", "Press A")
+		hint = "Axe equipped  •  %s near a tree" % ("Tap" if action.is_empty() else action)
+	elif owned:
+		hint = "Equip your axe from the pack."
+	elif ready:
+		hint = "Switch back to your sword in Pack."
+	elif pack.count(Pack.Item.STICK) == 0:
+		hint = "Look for sticks along the road."
+	elif pack.count(Pack.Item.STONE) == 0:
+		hint = "Look for stones near the crossroads."
+	elif pack.count(Pack.Item.CATTAIL) == 0:
+		hint = "Gather cattails along the banks."
+	var width := FONT.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	_panel_text(p + Vector2((PANEL.x - width) / 2, 170), hint, _colors.ready if owned else _colors.muted)
+	var enabled := ready or owned
+	var title := "View in pack" if owned else "Craft & equip"
+	_box(_craft_button(), Frame.SELECTED if enabled else Frame.POCKET)
+	_center(_craft_button(), (_hint("E  ", "A  ") if enabled else "") + title,
+		_colors.accent if enabled else Color("97988c"))
+
+
+func _checkmark(origin: Vector2) -> void:
+	for outline in [true, false]:
+		for x in 8:
+			var point := origin + Vector2(x, -absi(x - 2))
+			var stroke := Rect2(point, Vector2(1, 2))
+			draw_rect(stroke.grow(1) if outline else stroke, INK if outline else PAPER)
 
 
 func _draw_swatches(p: Vector2) -> void:
@@ -823,8 +960,4 @@ func _draw_swatches(p: Vector2) -> void:
 			draw_rect(Rect2(top + Vector2(0, y), Vector2(14 - y, 1)), sample.lightened(0.23))
 		if chosen:
 			# The check mark keeps the selection visible without relying on hue.
-			for outline in [true, false]:
-				for x in 8:
-					var point := top + Vector2(3 + x, 9 - absi(x - 2))
-					var stroke := Rect2(point, Vector2(1, 2))
-					draw_rect(stroke.grow(1) if outline else stroke, INK if outline else PAPER)
+			_checkmark(top + Vector2(3, 9))

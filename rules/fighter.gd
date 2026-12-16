@@ -8,12 +8,14 @@ const SCORES := [16, 14, 14, 8, 13, 10]
 const LEVEL := 1
 const PROFICIENCY := 2
 const WEAPON_PROFICIENCIES := ["Simple", "Martial"]
+const TOOL_PROFICIENCIES := ["Woodcutting"]
 const ARMOR_TRAINING := ["Light", "Medium", "Heavy", "Shields"]
 const SAVE_PROFICIENCIES := [Ability.STR, Ability.CON]
 const MAX_HP := 12
 const MAX_WINDS := 2
 const WIND_DIE := 10
 const DAMAGE_DIE := 8
+const AXE_DIE := 6
 const DEFENSE_BONUS := 1
 const AC := 15 + DEFENSE_BONUS
 const BOAR_HP := 13
@@ -37,6 +39,10 @@ var wind_roll := 0
 var prone := false
 var dodging := false
 var sapped := false
+var wielding_axe := false
+var vexed := false
+var damage_die: int:
+	get: return AXE_DIE if wielding_axe else DAMAGE_DIE
 var reaction := true
 var _dice := RandomNumberGenerator.new()
 
@@ -57,6 +63,12 @@ static func skill_bonus(skill: String) -> int:
 	return modifier(SKILLS[skill]) + (PROFICIENCY if skill in TRAINED else 0)
 
 
+# Field work always makes progress. Training and Strength shorten the job.
+static func chop_power() -> int:
+	var bonus := PROFICIENCY if "Woodcutting" in TOOL_PROFICIENCIES else 0
+	return maxi(1, 1 + modifier(Ability.STR) + bonus)
+
+
 func initiative() -> Dictionary:
 	var fighter_roll := _die(20)
 	var fighter := fighter_roll + modifier(Ability.DEX)
@@ -71,7 +83,7 @@ func check(skill: String, dc: int, edge := 0) -> Dictionary:
 
 func attack_edge(fighter: bool) -> int:
 	if fighter:
-		return -1 if prone else 0
+		return int(vexed) - int(prone)
 	# Multiple sources on one side never outweigh the opposite side.
 	var advantage := prone or boar_hp * 2 <= BOAR_HP
 	var disadvantage := dodging or sapped
@@ -81,10 +93,13 @@ func attack_edge(fighter: bool) -> int:
 func strike() -> Dictionary:
 	var strength := modifier(Ability.STR)
 	var hit := _test(strength + PROFICIENCY, BOAR_AC, attack_edge(true), true)
+	vexed = false
 	if hit.success:
-		_damage(hit, DAMAGE_DIE, 1, strength)
+		_damage(hit, damage_die, 1, strength)
 		boar_hp = maxi(0, boar_hp - hit.amount)
-		sapped = true
+		# There is only one opponent in this duel. A new hit refreshes Vex.
+		vexed = wielding_axe
+		sapped = not wielding_axe
 	return hit
 
 

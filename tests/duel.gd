@@ -81,3 +81,18 @@ static func run(check: Callable) -> void:
 	sap.opportunity()
 	check.call(not sap.alive() and not sap.step(start + Vector2i.LEFT) and sap.reachable().is_empty()
 		and sap.attack().is_empty() and sap.wind() == 0, "A lethal reaction interrupts the move.")
+
+	var axe := Duel.new(Rolls.new([18, 2, 10, 3, 2, 14, 2]), grid, start, east)
+	axe.rules.wielding_axe = true
+	check.call(axe.rules.damage_die == 6 and axe.attack().amount == 6
+		and axe.rules.vexed and not axe.rules.sapped, "An axe hit grants Vex instead of Sap.")
+	axe.end_turn()
+	axe.end_turn()
+	var follow_up := axe.attack()
+	check.call(follow_up.edge == 1 and follow_up.roll == 14 and follow_up.success,
+		"Vex grants advantage on the next attack against the boar.")
+	axe.end_turn()
+	axe.end_turn()
+	axe.dodge()
+	axe.end_turn()
+	check.call(not axe.rules.vexed, "Unused Vex expires at the end of the next turn.")

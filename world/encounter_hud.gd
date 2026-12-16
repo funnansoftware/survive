@@ -1,6 +1,7 @@
 extends RefCounted
 ## Input and painting share a single virtual pixel layout in both orientations.
 const Encounter := preload("res://world/encounter.gd")
+const Pack := preload("res://world/inventory.gd")
 const Initiative := preload("res://world/initiative_hud.gd")
 const ACTIONS := ["Attack", "Dodge", "Wind", "End turn", "Flee"]
 const ICONS := [1, 3, 2, 4, 5]
@@ -162,7 +163,11 @@ func draw() -> void:
 			focus = i == _focused()
 		hud._box(r, hud.Frame.SELECTED if focus else (hud.Frame.BUTTON if enabled else hud.Frame.POCKET))
 		var ink: Color = hud._colors.accent if focus else hud.PAPER
-		hud._fighter_icon(ICONS[i], r.get_center() - Vector2(0, 6))
+		var center := r.get_center() - Vector2(0, 6)
+		if i == Encounter.Action.ATTACK and encounter.rules.wielding_axe:
+			hud._image(Pack.Item.AXE, center, true)
+		else:
+			hud._fighter_icon(ICONS[i], center)
 		if i == Encounter.Action.WIND:
 			hud._text(r.position + Vector2(r.size.x - 11, 5), str(encounter.rules.winds), hud.PAPER)
 		r.position.y += 9

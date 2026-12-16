@@ -17,6 +17,8 @@ const PICKUPS := [
 	preload("res://audio/mushroom.wav"),
 	preload("res://audio/berries.wav"),
 	preload("res://audio/cattail.wav"),
+	preload("res://audio/stone.wav"), # Stone axe
+	preload("res://audio/stick.wav"), # Timber
 ]
 const REPAIR := preload("res://audio/repair.wav")
 const CUES := {
@@ -29,6 +31,9 @@ const CUES := {
 	"heal": preload("res://audio/heal.wav"),
 	"victory": preload("res://audio/victory.wav"),
 	"defeat": preload("res://audio/defeat.wav"),
+	"chop": preload("res://audio/chop.wav"),
+	"fell": preload("res://audio/fell.wav"),
+	"craft": preload("res://audio/craft.wav"),
 }
 const DEFAULT_LEVEL := preload("res://world/settings.gd").DEFAULT_LEVEL
 
@@ -102,6 +107,7 @@ func cue(event: String) -> void:
 	var voice := _cues[_next_cue]
 	_next_cue = (_next_cue + 1) % _cues.size()
 	voice.stream = CUES[event]
+	voice.pitch_scale = _random.randf_range(0.94, 1.06) if event == "chop" else 1.0
 	voice.play()
 
 

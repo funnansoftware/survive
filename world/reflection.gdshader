@@ -3,9 +3,11 @@ render_mode unshaded;
 
 uniform sampler2D water : filter_nearest, repeat_disable;
 varying vec2 world;
+varying float opacity;
 
 void vertex() {
     world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+    opacity = COLOR.a;
 }
 
 void fragment() {
@@ -16,5 +18,5 @@ void fragment() {
     vec2 offset = vec2(round(wave), 0.0) * TEXTURE_PIXEL_SIZE;
     vec4 mirror = texture(TEXTURE, UV + offset);
     COLOR = vec4(mix(mirror.rgb, vec3(0.19, 0.33, 0.40), 0.25),
-        mirror.a * mask * (0.51 + 0.12 * wave));
+        mirror.a * opacity * mask * (0.51 + 0.12 * wave));
 }

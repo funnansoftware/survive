@@ -9,9 +9,11 @@ const WALK := [&"walk_front", &"walk_right", &"walk_back", &"walk_left"]
 const CROUCH := [&"crouch_front", &"crouch_right", &"crouch_back", &"crouch_left"]
 const SNEAK := [&"sneak_front", &"sneak_right", &"sneak_back", &"sneak_left"]
 const GATHER := [&"gather_front", &"gather_right", &"gather_back", &"gather_left"]
+const CHOP := [&"chop_front", &"chop_right", &"chop_back", &"chop_left"]
 const Art := preload("res://actors/hero_art.gd")
 const TRAVELLER := preload("res://art/actors/traveller.tres")
 const FIGHTER := preload("res://art/actors/fighter.png")
+const WOODCUTTER := preload("res://art/actors/woodcutter.png")
 const COMBAT_CELL := Vector2i(72, 64)
 # Start column and length, repeated in facing order on the Fighter sheet.
 const COMBAT := {
@@ -21,6 +23,8 @@ const COMBAT := {
 
 static var _battle: SpriteFrames
 static var _stealth: SpriteFrames
+static var _woodcutter: SpriteFrames
+var axe_equipped := false
 var _view := Facing.FRONT
 
 
@@ -28,35 +32,45 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	# Prepare the shared atlas at scene load, before a player taps Sneak.
 	if not _stealth:
-		_stealth = _stealth_frames()
+		_stealth = _field_frames(ImageTexture.create_from_image(Art.new().bake_stealth()))
+		_woodcutter = _field_frames(WOODCUTTER)
 	_explore()
 
 
-func _explore(sneaking := false) -> void:
+func _explore(sneaking := false, gathering := false) -> void:
 	var clips := _stealth if sneaking else TRAVELLER
+	if axe_equipped and not gathering:
+		clips = _woodcutter
 	if sprite_frames == clips:
 		return
 	sprite_frames = clips
 	animation = CROUCH[_view] if sneaking else IDLE[_view]
-	offset.y = -Art.SIZE.y * 0.5
+	offset.y = -12 if clips == _woodcutter else -Art.SIZE.y * 0.5
 
 
-static func _stealth_frames() -> SpriteFrames:
-	var sheet := ImageTexture.create_from_image(Art.new().bake_stealth())
+static func _field_frames(sheet: Texture2D) -> SpriteFrames:
+	var armed := sheet == WOODCUTTER
+	var size := COMBAT_CELL if armed else Art.SIZE
+	var groups := [IDLE, WALK, CROUCH, SNEAK, CHOP] if armed else [CROUCH, SNEAK]
 	var clips := SpriteFrames.new()
 	clips.remove_animation(&"default")
 	for view in Facing.size():
-		clips.add_animation(CROUCH[view])
-		clips.set_animation_speed(CROUCH[view], 20.0)
-		clips.add_animation(SNEAK[view])
-		for i in Art.IDLE_FRAMES + Art.WALK_FRAMES:
-			var cell := AtlasTexture.new()
-			cell.atlas = sheet
-			cell.region = Rect2i(Vector2i(i, view) * Art.SIZE, Art.SIZE)
-			if i < Art.IDLE_FRAMES:
-				clips.add_frame(CROUCH[view], cell, [18, 17, 22, 3][i])
-			else:
-				clips.add_frame(SNEAK[view], cell)
+		var column := 0
+		for group: Array in groups:
+			var clip: StringName = group[view]
+			clips.add_animation(clip)
+			clips.set_animation_speed(clip, 20.0)
+			var idle := group == IDLE or group == CROUCH
+			var count := Art.IDLE_FRAMES if idle else Art.WALK_FRAMES
+			if group == CHOP:
+				count = floori(sheet.get_width() / float(size.x)) - column
+				clips.set_animation_loop(clip, false)
+			for i in count:
+				var cell := AtlasTexture.new()
+				cell.atlas = sheet
+				cell.region = Rect2i(Vector2i(column, view) * size, size)
+				clips.add_frame(clip, cell, [18, 17, 22, 3][i] if idle else 1)
+				column += 1
 	return clips
 
 
@@ -74,6 +88,15 @@ static func _battle_frames() -> SpriteFrames:
 func combat(direction: Vector2, action: String, progress: float) -> void:
 	if not direction.is_zero_approx():
 		_face(direction, 0.0)
+	if axe_equipped and action == "attack":
+		# The combat strike lands at 45%, a little earlier than a field swing.
+		_swing(progress, 0.45)
+		return
+	if axe_equipped and action == "guard":
+		_explore()
+		animation = IDLE[_view]
+		frame = 1 if progress > 0.25 and progress < 0.75 else 0
+		return
 	if not _battle:
 		_battle = _battle_frames()
 	if sprite_frames != _battle:
@@ -101,12 +124,30 @@ func pose(direction: Vector2, distance: float, elapsed: float, sneaking := false
 
 
 func gather(direction: Vector2, progress: float) -> void:
-	_explore()
+	_explore(false, true)
 	if not direction.is_zero_approx():
 		_face(direction, 0.0)
 	animation = GATHER[_view]
 	var count := sprite_frames.get_frame_count(animation)
 	frame = clampi(int(progress * count), 0, count - 1)
+
+
+func chop(direction: Vector2, progress: float) -> void:
+	if not direction.is_zero_approx():
+		_face(direction, 0.0)
+	_swing(progress, 0.55)
+
+
+func _swing(progress: float, contact: float) -> void:
+	sprite_frames = _woodcutter
+	offset.y = -12
+	animation = CHOP[_view]
+	const IMPACT := 7
+	var count := sprite_frames.get_frame_count(animation)
+	if progress < contact:
+		frame = clampi(floori(progress / contact * IMPACT), 0, IMPACT - 1)
+	else:
+		frame = mini(IMPACT + floori(inverse_lerp(contact, 1.0, progress) * (count - IMPACT)), count - 1)
 
 
 func _face(direction: Vector2, bias: float) -> void:
