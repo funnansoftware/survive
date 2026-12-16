@@ -5,9 +5,17 @@ extends RefCounted
 enum Ability { STR, DEX, CON, INT, WIS, CHA }
 const ABILITIES := ["STR", "DEX", "CON", "INT", "WIS", "CHA"]
 const SCORES := [16, 14, 14, 8, 13, 10]
+const LEVEL := 1
 const PROFICIENCY := 2
+const WEAPON_PROFICIENCIES := ["Simple", "Martial"]
+const ARMOR_TRAINING := ["Light", "Medium", "Heavy", "Shields"]
+const SAVE_PROFICIENCIES := [Ability.STR, Ability.CON]
 const MAX_HP := 12
-const AC := 16
+const MAX_WINDS := 2
+const WIND_DIE := 10
+const DAMAGE_DIE := 8
+const DEFENSE_BONUS := 1
+const AC := 15 + DEFENSE_BONUS
 const BOAR_HP := 13
 const BOAR_AC := 11
 const SKILLS := {
@@ -24,7 +32,7 @@ const TRAINED := ["Athletics", "Perception", "Survival", "Stealth"]
 
 var hp := MAX_HP
 var boar_hp := BOAR_HP
-var winds := 2
+var winds := MAX_WINDS
 var wind_roll := 0
 var prone := false
 var dodging := false
@@ -42,7 +50,7 @@ static func modifier(index: int) -> int:
 
 
 static func save_bonus(index: int) -> int:
-	return modifier(index) + (PROFICIENCY if index in [Ability.STR, Ability.CON] else 0)
+	return modifier(index) + (PROFICIENCY if index in SAVE_PROFICIENCIES else 0)
 
 
 static func skill_bonus(skill: String) -> int:
@@ -74,7 +82,7 @@ func strike() -> Dictionary:
 	var strength := modifier(Ability.STR)
 	var hit := _test(strength + PROFICIENCY, BOAR_AC, attack_edge(true), true)
 	if hit.success:
-		_damage(hit, 8, 1, strength)
+		_damage(hit, DAMAGE_DIE, 1, strength)
 		boar_hp = maxi(0, boar_hp - hit.amount)
 		sapped = true
 	return hit
@@ -95,8 +103,8 @@ func second_wind() -> int:
 	if winds <= 0 or hp <= 0 or hp >= MAX_HP:
 		wind_roll = 0
 		return 0
-	wind_roll = _die(10)
-	var restored := mini(MAX_HP - hp, wind_roll + 1)
+	wind_roll = _die(WIND_DIE)
+	var restored := mini(MAX_HP - hp, wind_roll + LEVEL)
 	hp += restored
 	winds -= 1
 	return restored

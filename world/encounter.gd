@@ -438,7 +438,7 @@ func act(index: int) -> void:
 			log_line = "Dodge    Harder to hit until your turn"
 			hint = "Dodging. Move or end turn."
 		Action.WIND:
-			fighter_dice.begin(10)
+			fighter_dice.begin(rules.WIND_DIE)
 			_audio.cue("roll")
 			hint = "Second Wind"
 			await _play("wind", RollDisplay.SPIN)
@@ -547,7 +547,7 @@ func _attack(charge := false, reaction := false) -> void:
 	if _contact:
 		# Let the attack die settle first, then show all of the damage dice.
 		await _play("recover", 0.28)
-		dice.toss(8 if pc else 6, hit.damage_rolls)
+		dice.toss(rules.DAMAGE_DIE if pc else 6, hit.damage_rolls)
 		await _play("damage", RollDisplay.SPIN + 0.18)
 	if not duel.alive():
 		hint = "Defeated" if rules.hp == 0 else "Boar defeated"
@@ -556,7 +556,7 @@ func _attack(charge := false, reaction := false) -> void:
 		if rules.hp == 0:
 			_player.position = SPAWN
 			rules.hp = rules.MAX_HP
-			rules.winds = 2
+			rules.winds = rules.MAX_WINDS
 			_notify("Recovered at the crossroads")
 		else:
 			_animal.collision_layer = 0

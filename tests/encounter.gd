@@ -208,6 +208,31 @@ static func _test_abilities(field, check: Callable) -> void:
 	_pad(field, JOY_BUTTON_DPAD_LEFT)
 
 
+static func _test_features(field, check: Callable) -> void:
+	var hud = field.hud
+	var rules = field.encounter.rules
+	var previous := Rect2()
+	for i in Sheet.TABS.size():
+		var rect := Sheet.tab(hud, i)
+		var hit := rect.grow(Sheet.TAB_GAP * 0.5)
+		var width: float = hud.FONT.get_string_size(Sheet.TABS[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		check.call(hud._panel().encloses(hit) and not previous.intersects(hit) and width + 12 <= rect.size.x,
+			"Keep each tab readable and give it an independent tap target.")
+		previous = hit
+	_tap(field, Sheet.ability_rect(hud, 0).get_center())
+	_tap(field, Sheet.tab(hud, Sheet.Page.FEATURES).get_center())
+	check.call(hud.sheet_page == Sheet.Page.FEATURES and hud.sheet_ability == -1,
+		"Features replaces the Fighter summary and its tooltip.")
+	var uses: int = rules.winds
+	_tap(field, hud._panel().position + Vector2(44, 43))
+	check.call(hud.open and rules.winds == uses and hud.sheet_page == Sheet.Page.FEATURES,
+		"Reading Second Wind leaves its combat uses intact.")
+	_pad(field, JOY_BUTTON_RIGHT_SHOULDER)
+	check.call(hud.sheet_page == Sheet.Page.GUIDE, "Guide follows Features.")
+	_pad(field, JOY_BUTTON_DPAD_RIGHT)
+	check.call(hud.sheet_page == Sheet.Page.FIGHTER, "The four tabs wrap back to Fighter.")
+
+
 static func run(tree, field, check: Callable) -> void:
 	var hud = field.hud
 	var back_quits: bool = tree.quit_on_go_back
@@ -219,6 +244,7 @@ static func run(tree, field, check: Callable) -> void:
 	_tap(field, hud._portrait().get_center())
 	check.call(hud.open and hud.sheet_member == 0 and hud.sheet_page == 0, "The portrait opens the fighter sheet.")
 	_test_abilities(field, check)
+	_test_features(field, check)
 	_tap(field, Sheet.tab(hud, 1).get_center())
 	check.call(hud.sheet_page == 1, "The Skills tab opens from the fighter sheet.")
 	hud.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)

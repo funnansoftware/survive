@@ -91,7 +91,7 @@ static var _eyes: ImageTexture
 var settings := Settings.new()
 var encounter: Node2D
 var battle: BattleHUD
-var sheet_page := 0
+var sheet_page: int = FighterSheet.Page.FIGHTER
 var sheet_member := 0
 var sheet_ability := -1
 var _menu := Menu.NONE
@@ -257,7 +257,7 @@ func toggle(menu := Menu.PACK, member := 0) -> void:
 	_finish_slider()
 	_menu = Menu.NONE if open else menu
 	_settings_row = 0
-	sheet_page = 0
+	sheet_page = FighterSheet.Page.FIGHTER
 	sheet_member = member
 	sheet_ability = -1
 	if open:
@@ -420,19 +420,20 @@ func _show_ability(index: int) -> void:
 
 
 func _sheet_input(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
+	var fighter_page := sheet_page == FighterSheet.Page.FIGHTER
 	if key in [KEY_F, KEY_ESCAPE] or pad in [JOY_BUTTON_BACK, JOY_BUTTON_B] or (tapped and _dismiss_at(event.position)):
 		toggle()
 	elif tapped:
-		var index := FighterSheet.ability_at(self, event.position) if sheet_page == 0 else -1
+		var index := FighterSheet.ability_at(self, event.position) if fighter_page else -1
 		_show_ability(-1 if index == sheet_ability else index)
 		for i in FighterSheet.TABS.size():
-			if FighterSheet.tab(self, i).grow(2).has_point(event.position):
+			if FighterSheet.tab(self, i).grow(FighterSheet.TAB_GAP * 0.5).has_point(event.position):
 				sheet_page = i
 				queue_redraw()
 				return
-	elif sheet_page == 0 and event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+	elif fighter_page and event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
 		_show_ability(FighterSheet.ability_at(self, event.position))
-	elif sheet_page == 0 and (key in [KEY_UP, KEY_DOWN, KEY_W, KEY_S] or pad in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]):
+	elif fighter_page and (key in [KEY_UP, KEY_DOWN, KEY_W, KEY_S] or pad in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]):
 		# Include the unselected summary in the cycle. Left and right still switch tabs.
 		var step := -1 if key in [KEY_UP, KEY_W] or pad == JOY_BUTTON_DPAD_UP else 1
 		_show_ability(posmod(sheet_ability + 1 + step, FighterSheet.ABILITY_NAMES.size() + 1) - 1)

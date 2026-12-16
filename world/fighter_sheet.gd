@@ -1,6 +1,10 @@
 extends RefCounted
 ## The sheet shares the pack's native pixel grid, palette and close button.
-const TABS := ["Fighter", "Skills", "Guide"]
+const Dice := preload("res://world/roll_display.gd")
+enum Page { FIGHTER, SKILLS, FEATURES, GUIDE }
+const TABS := ["Fighter", "Skills", "Features", "Guide"]
+const TAB_WIDTHS := [44, 39, 52, 39]
+const TAB_GAP := 4
 const ABILITY_NAMES := ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"]
 const ABILITY_SIZE := Vector2(31, 62)
 const TIPS := [
@@ -25,7 +29,10 @@ const CREDIT := [
 
 
 static func tab(hud, index: int) -> Rect2:
-	return Rect2(hud._panel().position + Vector2(15 + 64 * index, 196), Vector2(58, 28))
+	var x := 15
+	for i in index:
+		x += TAB_WIDTHS[i] + TAB_GAP
+	return Rect2(hud._panel().position + Vector2(x, 196), Vector2(TAB_WIDTHS[index], 28))
 
 
 static func ability_rect(hud, index: int) -> Rect2:
@@ -44,7 +51,7 @@ static func draw(hud, rules, page: int) -> void:
 	var colors: Dictionary = hud._colors
 	hud._fighter_icon(0, p + Vector2(26, 21))
 	hud._panel_text(p + Vector2(44, 9), "Fighter", colors.heading)
-	hud._panel_text(p + Vector2(83, 9), "Level 1", colors.muted)
+	hud._panel_text(p + Vector2(83, 9), "Level %d" % rules.LEVEL, colors.muted)
 	hud._panel_text(p + Vector2(131, 9), "HP %d/%d" % [rules.hp, rules.MAX_HP], colors.body)
 	var bar := Rect2(p + Vector2(44, 23), Vector2(132, 7))
 	hud.draw_rect(bar, hud.INK)
@@ -52,12 +59,15 @@ static func draw(hud, rules, page: int) -> void:
 	if fill > 0:
 		hud.draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(fill, 5)), Color("a7343d"))
 		hud.draw_rect(Rect2(bar.position + Vector2.ONE, Vector2(fill, 2)), Color("ff8063"))
-	if page == 0:
-		_stats(hud, rules, p, colors)
-	elif page == 1:
-		_skills(hud, rules, p, colors)
-	else:
-		_guide(hud, p, colors)
+	match page:
+		Page.FIGHTER:
+			_stats(hud, rules, p, colors)
+		Page.SKILLS:
+			_skills(hud, rules, p, colors)
+		Page.FEATURES:
+			_features(hud, rules, p, colors)
+		Page.GUIDE:
+			_guide(hud, p, colors)
 	for i in TABS.size():
 		var rect := tab(hud, i)
 		hud._box(rect, hud.Frame.SELECTED if page == i else hud.Frame.BUTTON)
@@ -80,7 +90,7 @@ static func _abilities(hud, rules, colors: Dictionary) -> void:
 static func save_text(rules, index: int) -> String:
 	var save: int = rules.save_bonus(index)
 	var label := "%s  •  Save %+d" % [ABILITY_NAMES[index], save]
-	if save != rules.modifier(index):
+	if index in rules.SAVE_PROFICIENCIES:
 		label += "  •  Trained"
 	return label
 
@@ -108,17 +118,58 @@ static func _stats(hud, rules, p: Vector2, colors: Dictionary) -> void:
 	else:
 		_save_tooltip(hud, rules, hud.sheet_ability)
 	_abilities(hud, rules, colors)
-	for y in [117, 154]:
-		hud.draw_rect(Rect2(p + Vector2(15, y), Vector2(186, 1)), colors.line)
+	hud.draw_rect(Rect2(p + Vector2(15, 117), Vector2(186, 1)), colors.line)
 	var strength: int = rules.modifier(rules.Ability.STR)
-	hud._fighter_icon(1, p + Vector2(23, 134))
-	hud._panel_text(p + Vector2(38, 122), "Attack %+d" % (strength + rules.PROFICIENCY), colors.heading)
-	hud._panel_text(p + Vector2(103, 122), "1d8%+d damage" % strength, colors.body)
-	hud._panel_text(p + Vector2(38, 136), "Defense style  •  Sap mastery", colors.muted)
-	hud._fighter_icon(2, p + Vector2(23, 171))
-	hud._panel_text(p + Vector2(38, 159), "Second Wind", colors.heading)
-	hud._panel_text(p + Vector2(113, 159), "%d/2 uses" % rules.winds, colors.body)
-	hud._panel_text(p + Vector2(38, 173), "1d10+1 HP  •  Bonus action", colors.muted)
+	_roll(hud, p + Vector2(46, 153), "Attack", 20, strength + rules.PROFICIENCY)
+	_roll(hud, p + Vector2(108, 153), "Damage", rules.DAMAGE_DIE, strength)
+	_roll(hud, p + Vector2(170, 153), "Initiative", 20, rules.modifier(rules.Ability.DEX))
+
+
+static func _roll(hud, center: Vector2, label: String, sides: int, bonus: int) -> void:
+	var die := Vector2(Dice.CELL, Dice.CELL)
+	var source := Rect2(Vector2(0, Dice.ROW[sides] * Dice.CELL), die)
+	hud.draw_texture_rect_region(Dice.SHEET, Rect2(center - die * 0.5, die), source)
+	var formula := "1d%d%+d" % [sides, bonus]
+	var font: Font = hud.FONT
+	var title_width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var value_width := font.get_string_size(formula, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	hud._panel_text(center - Vector2(roundf(title_width / 2), 28), label, hud._colors.heading)
+	hud._panel_text(center + Vector2(-roundf(value_width / 2), 19), formula, hud._colors.body)
+
+
+static func _right(hud, end: Vector2, text: String, color: Color) -> void:
+	var width: float = hud.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	hud._panel_text(end - Vector2(width, 0), text, color)
+
+
+static func _features(hud, rules, p: Vector2, colors: Dictionary) -> void:
+	hud._fighter_icon(2, p + Vector2(23, 48))
+	hud._panel_text(p + Vector2(38, 37), "Second Wind", colors.heading)
+	var uses := "%d/%d uses" % [rules.winds, rules.MAX_WINDS]
+	_right(hud, p + Vector2(201, 37), uses, colors.ready if rules.winds > 0 else colors.muted)
+	var healing := "Heal 1d%d+%d HP  •  Bonus action" % [rules.WIND_DIE, rules.LEVEL]
+	hud._panel_text(p + Vector2(38, 50), healing, colors.body)
+
+	hud._fighter_icon(3, p + Vector2(23, 79))
+	hud._panel_text(p + Vector2(38, 68), "Defense style", colors.heading)
+	hud._panel_text(p + Vector2(38, 81), "+%d AC while armored" % rules.DEFENSE_BONUS, colors.body)
+
+	hud._fighter_icon(1, p + Vector2(23, 110))
+	hud._panel_text(p + Vector2(38, 99), "Sap mastery", colors.heading)
+	hud._panel_text(p + Vector2(38, 112), "After a hit, the target rolls its", colors.body)
+	hud._panel_text(p + Vector2(38, 124), "next attack with disadvantage.", colors.body)
+
+	hud.draw_rect(Rect2(p + Vector2(15, 138), Vector2(186, 1)), colors.line)
+	hud._panel_text(p + Vector2(15, 143), "Proficiencies", colors.heading)
+	var saves := PackedStringArray()
+	for ability in rules.SAVE_PROFICIENCIES:
+		saves.append(rules.ABILITIES[ability])
+	var names := ["Weapons", "Armor", "Saves"]
+	var groups := [rules.WEAPON_PROFICIENCIES, rules.ARMOR_TRAINING, saves]
+	for i in names.size():
+		var y := 156 + 13 * i
+		hud._panel_text(p + Vector2(15, y), names[i], colors.muted)
+		_right(hud, p + Vector2(201, y), " • ".join(groups[i]), colors.body)
 
 
 static func _skills(hud, rules, p: Vector2, colors: Dictionary) -> void:
