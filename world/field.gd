@@ -100,6 +100,10 @@ func _equipment_changed() -> void:
 	hero.axe_equipped = axe
 	reflection.axe_equipped = axe
 	encounter.rules.wielding_axe = axe
+	var cloak: bool = gathering.pack.cloak_equipped
+	hero.cloak_equipped = cloak
+	reflection.cloak_equipped = cloak
+	encounter.rules.cloak_equipped = cloak
 
 
 func _resize() -> void:
@@ -140,6 +144,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var before := player.position
 	var speed := SNEAK_SPEED if encounter.sneaking else WALK_SPEED
+	speed *= encounter.rules.speed() / float(encounter.rules.SPEED)
 	var movement: Vector2 = controls.movement()
 	var blocked: bool = gathering.busy or hud.open or encounter.active or camp.resting > 0
 	player.velocity = Vector2.ZERO if blocked else movement * speed

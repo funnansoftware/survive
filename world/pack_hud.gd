@@ -125,6 +125,8 @@ var _seconds := 0.0
 var _back_quits := true
 var _pickups: Array[Pickup] = []
 var _frames: Array[StyleBoxTexture] = []
+var _ate := 0.0
+var _food_added := 0
 var _clock_minute := -1
 var _clock_hint := ""
 
@@ -187,8 +189,16 @@ func _collected(item: int, amount: int, feet: Vector2) -> void:
 	var clock := _clock_rect().grow(18)
 	under_controls = under_controls or (screen.x >= clock.position.x and screen.x < clock.end.x)
 	var headroom := 44 + RISE + 10 + (GOAL.end.y if under_controls else 0.0)
-	var offset := -44 if screen.y >= headroom else 54
-	_pickups.append(Pickup.new(item, amount, feet + Vector2(0, offset)))
+	# One harvest can award several stacks on the same tick. Move the
+	# first icons up together, keeping the last one clear of the boots.
+	_pickups.append(Pickup.new(item, amount, feet))
+	var rows := 1
+	while rows < _pickups.size() and _pickups[-1 - rows].age == 0.0:
+		rows += 1
+	var height := (rows - 1) * 18
+	var offset := -44 if screen.y >= headroom + height else 54 + height
+	for i in rows:
+		_pickups[-1 - i].origin = feet + Vector2(0, offset - 18 * i)
 	queue_redraw()
 
 
@@ -200,6 +210,10 @@ func _process(delta: float) -> void:
 		if _clock_minute != minute or _clock_hint != hint:
 			_clock_minute = minute
 			_clock_hint = hint
+			queue_redraw()
+	if _ate > 0:
+		_ate = maxf(_ate - delta, 0)
+		if _ate == 0:
 			queue_redraw()
 	if not _pickups.is_empty():
 		for pickup in _pickups:
@@ -274,7 +288,7 @@ func _panel() -> Rect2:
 
 
 func _slot(index: int) -> Rect2:
-	return Rect2(_panel().position + Vector2(15 + index % 4 * 48, 41 + (index >> 2) * 47), Vector2(42, 42))
+	return Rect2(_panel().position + Vector2(15 + index % 4 * 48, 40 + (index >> 2) * 41), Vector2(42, 37))
 
 
 func _pack_tab(craft: bool) -> Rect2:
@@ -303,7 +317,7 @@ func toggle(menu := Menu.PACK, member := 0) -> void:
 	if _menu == Menu.PLACE:
 		campsite.finish()
 	if not open:
-		campsite.fire_recipe = false
+		campsite.craft_index = 0
 	_finish_slider()
 	_menu = Menu.NONE if open else menu
 	crafting = false
@@ -318,6 +332,7 @@ func toggle(menu := Menu.PACK, member := 0) -> void:
 	_controls._release()
 	_seconds = 0
 	_pickups.clear()
+	_ate = 0.0
 	if _menu == Menu.PACK and not _field.pack.slots[selected]:
 		for i in Pack.CAPACITY:
 			if _field.pack.slots[i]:
@@ -344,21 +359,37 @@ func _drop() -> void:
 		_field.drop(selected)
 
 
+# A few minutes pass every time the player walks. Avoid wasting a
+# whole meal when less than one hour can fit in the food meter.
+func _food_gain(item: int) -> int:
+	var rules = encounter.rules
+	return mini(Pack.FOOD[item], floori(rules.FOOD_MAX - rules.food_hours))
+
+
 func _pack_action() -> void:
 	var pack := _field.pack
 	if not crafting:
-		pack.toggle_equip(selected)
+		var stack := pack.slots[selected]
+		if stack and Pack.FOOD.has(stack.item):
+			var gain := _food_gain(stack.item)
+			if gain > 0 and campsite.camp.eat(selected):
+				_food_added = gain
+				_ate = 1.2
+				queue_redraw()
+		else:
+			pack.toggle_equip(selected)
 		return
 	if campsite.fire_recipe:
 		campsite.begin()
 		return
-	# Stay on the recipe so a second tap cannot drop or unequip a new axe.
-	if pack.count(Pack.Item.AXE) > 0:
+	# A second tap opens the new equipment in the pack.
+	var item := campsite.product
+	if pack.count(item) > 0:
 		crafting = false
-	elif not _field.craft(Pack.Item.AXE):
+	elif not _field.craft(item):
 		return
 	for i in Pack.CAPACITY:
-		if pack.slots[i] and pack.slots[i].item == Pack.Item.AXE:
+		if pack.slots[i] and pack.slots[i].item == item:
 			selected = i
 			break
 	queue_redraw()
@@ -379,9 +410,8 @@ func _tap(point: Vector2) -> bool:
 		elif crafting:
 			if _craft_button().has_point(point):
 				_pack_action()
-			elif campsite.recipe_tab(not campsite.fire_recipe).grow(2).has_point(point):
-				campsite.fire_recipe = not campsite.fire_recipe
-				queue_redraw()
+			else:
+				campsite.tap_recipe(point)
 		elif _equip_button().has_point(point):
 			_pack_action()
 		elif _drop_button().has_point(point):
@@ -636,7 +666,8 @@ func handle(event: InputEvent) -> bool:
 			_pack_action()
 		elif crafting:
 			if key in [KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
-				campsite.fire_recipe = not campsite.fire_recipe
+				var left := key in [KEY_A, KEY_LEFT] or pad == JOY_BUTTON_DPAD_LEFT
+				campsite.craft_index = posmod(campsite.craft_index + (-1 if left else 1), CampHUD.CRAFTS.size())
 				queue_redraw()
 			return true
 		elif key == KEY_Q or pad == JOY_BUTTON_X:
@@ -675,7 +706,11 @@ func _image(item: int, center: Vector2, small := false, tint := Color.WHITE) -> 
 	var side := 16 if small else 24
 	var size := Vector2(side, side)
 	var row := 0
-	if item == Pack.Item.AXE or item == Pack.Item.TIMBER:
+	if item >= Pack.Item.MEAT:
+		sheet = Gathering.HUNT
+		item -= Pack.Item.MEAT
+		row = 24 if small else 0
+	elif item == Pack.Item.AXE or item == Pack.Item.TIMBER:
 		sheet = Gathering.WOODCRAFT
 		item -= Pack.Item.AXE
 		row = 24 if small else 0
@@ -718,7 +753,7 @@ func _draw_pickups() -> void:
 		var center := pickup.position(camera, get_viewport_rect().size.x)
 		# Keep loot readable near the west edge when the camera can no longer follow.
 		for i in encounter.party.size():
-			var slot := _portrait(i).grow_individual(17, 9, 17, 9)
+			var slot := _portrait(i).grow_individual(17, 9, 17, 31)
 			if slot.has_point(center):
 				center.x = slot.end.x
 		var label := "+%d" % pickup.amount
@@ -771,6 +806,7 @@ func _draw() -> void:
 	if not _field.repaired:
 		_draw_goal()
 	TimeHUD.draw(self, _clock_rect(), _clock_hint)
+	Portraits.draw_food(self, _portrait(0), encounter.rules)
 	_draw_corner(_settings_button(), true)
 	_draw_corner(_bag_button(), false)
 	_draw_sneak()
@@ -964,6 +1000,40 @@ func _draw_slider(index: int) -> void:
 			draw_rect(Rect2(track.position + Vector2(-12 + x, x), Vector2(1, 8 - 2 * x)), _colors.heading)
 
 
+# Each section of the bar corresponds to a six-hour pip beside the portrait.
+func _food_meter(at: Vector2, clock := false) -> void:
+	var rules = encounter.rules
+	var hours: float = rules.food_hours
+	var limit: float = rules.FOOD_MAX
+	var fill := Color("f39949") if hours > rules.HUNGRY_AT else Color("ed5042")
+	var shine := Color("ffdc83") if hours > rules.HUNGRY_AT else Color("ffab6a")
+	_image(Pack.Item.ROAST, at + Vector2(8, 8), true)
+	_panel_text(at + Vector2(19, 3), "Food", _colors.body)
+	for i in 4:
+		var corner := at + Vector2(47 + i * 13, 5)
+		draw_rect(Rect2(corner - Vector2.ONE, Vector2(13, 8)), INK)
+		draw_rect(Rect2(corner, Vector2(11, 6)), Color("483028"))
+		var width := ceili(11 * clampf(4.0 * hours / limit - i, 0, 1))
+		draw_rect(Rect2(corner, Vector2(width, 6)), fill)
+		draw_rect(Rect2(corner, Vector2(width, 2)), shine)
+	_panel_text(at + Vector2(103, 3), "%d/%dh" % [ceili(hours), int(limit)], _colors.heading)
+	if clock:
+		var hour: float = encounter.get_parent().daylight.hour
+		TimeHUD.symbol(self, at + Vector2(140, 0), hour)
+		_panel_text(at + Vector2(158, 3), TimeHUD.time_text(hour), _colors.body)
+		return
+	var status := "Fed"
+	if _ate > 0:
+		status = "+%dh" % _food_added
+	elif rules.exhaustion > 0:
+		status = "Tired %d" % rules.exhaustion
+	elif hours <= rules.HUNGRY_AT:
+		status = "Hungry"
+	elif limit - hours < 1.0:
+		status = "Full"
+	_panel_text(at + Vector2(151, 3), status, _colors.ready if _ate > 0 else _colors.muted)
+
+
 func _draw_pack(p: Vector2) -> void:
 	var pack := _field.pack
 	var filled := Pack.CAPACITY - pack.slots.count(null)
@@ -987,40 +1057,52 @@ func _draw_pack(p: Vector2) -> void:
 		_box(r, Frame.SELECTED if i == selected else Frame.POCKET)
 		if slot:
 			_image(slot.item, r.get_center() - Vector2(1, 3))
-			if slot.item == pack.equipped:
+			if pack.is_equipped(slot.item):
 				_checkmark(r.end - Vector2(13, 7))
-			elif slot.item != Pack.Item.AXE:
+			elif slot.item not in Pack.UNIQUE:
 				_text(r.end - Vector2(11, 13), str(slot.count))
 		else:
 			draw_rect(Rect2(r.get_center() - Vector2.ONE, Vector2(2, 2)), _colors.line)
-	draw_rect(Rect2(p + Vector2(15, 136), Vector2(186, 1)), _colors.line)
+	_food_meter(p + Vector2(15, 120))
+	draw_rect(Rect2(p + Vector2(15, 138), Vector2(186, 1)), _colors.line)
 	var stack := pack.slots[selected]
+	var action := ""
+	var enabled := true
 	if stack:
 		_panel_text(p + Vector2(16, 141), Pack.NAMES[stack.item], _colors.heading)
+		var status := "%d / %d" % [stack.count, Pack.LIMIT]
+		var equipped := pack.is_equipped(stack.item)
 		if stack.item == Pack.Item.AXE:
-			var equipped := pack.equipped == stack.item
-			var status := "Axe equipped" if equipped else "Sword equipped"
-			_panel_text(p + Vector2(126, 141), status, _colors.ready if equipped else _colors.muted)
-			_box(_equip_button(), Frame.BUTTON)
-			_center(_equip_button(), _hint("E  ", "A  ") + ("Use sword" if equipped else "Equip axe"))
-		else:
-			_panel_text(p + Vector2(165, 141), "%d / %d" % [stack.count, Pack.LIMIT], _colors.muted)
+			status = "Axe equipped" if equipped else "Sword equipped"
+			action = "Use sword" if equipped else "Equip axe"
+		elif stack.item == Pack.Item.CLOAK:
+			status = "Equipped" if equipped else "In pack"
+			action = "Remove" if equipped else "Wear cloak"
+		elif Pack.FOOD.has(stack.item):
+			var gain := _food_gain(stack.item)
+			enabled = gain > 0
+			action = "Eat +%dh" % gain if enabled else "Full"
+		var width := FONT.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		_panel_text(p + Vector2(200 - width, 141), status, _colors.ready if equipped else _colors.muted)
 		_panel_text(p + Vector2(16, 153), Pack.NOTES[stack.item], _colors.muted)
 		_box(_drop_button(), Frame.BUTTON)
 		_center(_drop_button(), _hint("Q  ", "X  ") + "Put down")
 	else:
 		_panel_text(p + Vector2(16, 141), "Empty slot", _colors.muted)
 		_panel_text(p + Vector2(16, 153), "Gather items out in the field.", _colors.muted)
-	if not stack or stack.item != Pack.Item.AXE:
+	if action:
+		_box(_equip_button(), Frame.BUTTON if enabled else Frame.POCKET)
+		_center(_equip_button(), (_hint("E  ", "A  ") if enabled else "") + action, PAPER if enabled else CampHUD.DIM)
+	else:
 		_panel_text(p + Vector2(16, 175), _hint("Esc  Close", "B  Close"), _colors.muted)
 	_draw_swatches(p)
 
 
 func _draw_recipe(p: Vector2) -> void:
 	var pack := _field.pack
-	var axe := Pack.Item.AXE
-	var owned := pack.count(axe) > 0
-	var ready := pack.can_craft(axe)
+	var item := campsite.product
+	var owned := pack.count(item) > 0
+	var ready := pack.can_craft(item)
 	campsite.draw_recipes(p)
 	var hint := "Free a slot in your pack."
 	if campsite.fire_recipe:
@@ -1032,7 +1114,16 @@ func _draw_recipe(p: Vector2) -> void:
 			hint = "Chop a tree for timber."
 		else:
 			hint = "Look for stones near the banks."
-	elif pack.equipped == axe:
+	elif item == Pack.Item.CLOAK:
+		if owned:
+			hint = "Wearing hide cloak  •  +1 AC" if pack.cloak_equipped else "Wear your cloak from the pack."
+		elif ready:
+			hint = "Keeps your weapon equipped."
+		elif not pack.count(Pack.Item.HIDE) or not pack.count(Pack.Item.BONE):
+			hint = "Gather hide and bone after a hunt."
+		elif not pack.count(Pack.Item.CATTAIL):
+			hint = "Gather cattails along the banks."
+	elif pack.equipped == item:
 		var action := _hint("Press E", "Press A")
 		hint = "Axe equipped  •  %s near a tree" % ("Tap" if action.is_empty() else action)
 	elif owned:

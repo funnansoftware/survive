@@ -1,6 +1,7 @@
 extends RefCounted
 ## One persistent inhabitant of the field. The same body and dice are used in
 ## exploration, during a turn and after disengaging.
+const Item := preload("res://world/inventory.gd").Item
 const Boar := preload("res://actors/boar.gd")
 const Wolf := preload("res://actors/wolf.gd")
 const Fighter := preload("res://rules/fighter.gd")
@@ -15,6 +16,7 @@ const HEARING_DC := 9
 const STEALTH_DC := 15
 
 var id: int
+var loot: Dictionary
 var body := CharacterBody2D.new()
 var sprite: Sprite2D
 var reflection: Sprite2D
@@ -35,11 +37,30 @@ var _night := false
 
 func _init(actor: int, home: Vector2) -> void:
 	id = actor
+	loot = yield_for(actor)
 	body.position = home
 	brain = Wildlife.new(id, home, body)
 	sprite = Boar.new() if id == BOAR else Wolf.new(id == Fighter.Actor.DUSK)
 	reflection = Boar.new() if id == BOAR else Wolf.new(id == Fighter.Actor.DUSK)
 	_ranges(false)
+
+
+# A body is a persistent source. Taking what fits leaves the rest on it.
+static func yield_for(actor: int) -> Dictionary:
+	return {Item.MEAT: 2 if actor == BOAR else 1, Item.HIDE: 1, Item.BONE: 1}
+
+
+static func valid_loot(actor: int, alive: bool, contents: Dictionary) -> bool:
+	var maximum := yield_for(actor)
+	if alive:
+		return contents == maximum
+	for item in contents:
+		if not item is int or not maximum.has(item):
+			return false
+		var count = contents[item]
+		if not count is int or count < 1 or count > maximum[item]:
+			return false
+	return true
 
 
 func setup(field, mirror: ShaderMaterial) -> void:

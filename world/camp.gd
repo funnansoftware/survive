@@ -60,7 +60,7 @@ func site_error(point: Vector2) -> String:
 		if point.distance_to(other) < 44:
 			return "Too close to another fire"
 	var nearest_id: int = _field.encounter.closest(point, true)
-	if _field.encounter.body_for(nearest_id).position.distance_to(point) < 32:
+	if nearest_id != -1 and _field.encounter.body_for(nearest_id).position.distance_to(point) < 32:
 		return "Too close to the animal"
 	for x in [-13, -7, 0, 7, 13]:
 		for y in [-6, 0, 5]:
@@ -152,10 +152,45 @@ func rest_error() -> String:
 	return ""
 
 
+func can_cook(item: int) -> bool:
+	return rest_error().is_empty() and _field.gathering.pack.can_cook(item)
+
+
+func cook(item: int) -> bool:
+	if not can_cook(item) or not _field.gathering.pack.cook(item):
+		return false
+	_audio.cue("cook")
+	_field.save.request()
+	_field.hud.queue_redraw()
+	return true
+
+
+func eat(index: int) -> bool:
+	var fight = _field.encounter
+	if fight.active or _field.gathering.busy or resting > 0.0:
+		return false
+	# Avoid wasting a whole portion on a few seconds of room.
+	if fight.rules.FOOD_MAX - fight.rules.food_hours < 1.0:
+		return false
+	var hours: int = _field.gathering.pack.take_food(index)
+	if not fight.rules.eat(hours):
+		return false
+	_audio.cue("eat")
+	_field.save.request()
+	_field.hud.queue_redraw()
+	return true
+
+
+func _dawn(before: float) -> void:
+	if floori((_field.daylight.total_hours - 6) / 24) > floori((before - 6) / 24):
+		_field.gathering.regrow()
+
+
 func rest(long_rest: bool, use_die: bool) -> bool:
 	if not rest_error().is_empty():
 		return false
 	var fight = _field.encounter
+	var prior: int = fight.rules.exhaustion
 	var result: Dictionary = fight.rules.rest(long_rest, use_die)
 	if result.is_empty():
 		return false
@@ -163,7 +198,9 @@ func rest(long_rest: bool, use_die: bool) -> bool:
 	_field.save.request()
 	_long_rest = long_rest
 	resting = REST_DURATION
+	var before: float = _field.daylight.total_hours
 	_field.daylight.begin_rest(fight.rules.LONG_REST_HOURS if long_rest else fight.rules.SHORT_REST_HOURS)
+	_dawn(before)
 	fight.notice_time = 0
 	if result.roll:
 		fight.fighter_dice.toss(fight.rules.HIT_DIE, [result.roll])
@@ -175,7 +212,13 @@ func rest(long_rest: bool, use_die: bool) -> bool:
 		summary.append("+%d Second Wind" % result.winds)
 	if summary.is_empty():
 		summary.append("1 hour passed")
-	_rest_result = "Long rest   •   Fully restored" if long_rest else "   •   ".join(summary)
+	_rest_result = "Long rest   •   HP and abilities restored" if long_rest else "   •   ".join(summary)
+	if fight.rules.exhaustion > prior:
+		_rest_result = "Out of food   •   Exhaustion %d" % fight.rules.exhaustion
+	elif fight.rules.exhaustion < prior:
+		_rest_result = "Long rest   •   Exhaustion reduced"
+	elif long_rest and fight.rules.hungry():
+		_rest_result = "Long rest   •   Hungry"
 	return true
 
 
@@ -192,8 +235,17 @@ func advance(delta: float) -> void:
 		_field.hud.queue_redraw()
 	elif not _field.hud.open and not _field.encounter.active:
 		var hours := delta / SECONDS_PER_HOUR
-		_field.encounter.rules.advance_hours(hours)
+		var before: float = _field.daylight.total_hours
+		var fight = _field.encounter
+		var hungry: bool = fight.rules.hungry()
+		var level: int = fight.rules.exhaustion
+		fight.rules.advance_hours(hours)
 		_field.daylight.advance(hours)
+		_dawn(before)
+		if level < fight.rules.exhaustion:
+			fight._notify("Out of food   •   Exhaustion %d" % fight.rules.exhaustion, Color("ff9c75"))
+		elif not hungry and fight.rules.hungry():
+			fight._notify("Hungry   •   Eat from your pack")
 
 
 func pose() -> void:

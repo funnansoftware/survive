@@ -35,7 +35,7 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 | Engage a nearby animal | Tap the animal | Q | X |
 | Open the pack | Tap the backpack | I or Tab | Y |
 | Switch between Pack and Craft | Tap the tab | R | Y while open |
-| Craft or switch equipment | Tap the action in the pack | E, Enter or Space | A |
+| Craft, eat or switch equipment | Tap the action in the pack | E, Enter or Space | A |
 | Select a slot | Tap the slot | WASD or arrows | D-pad |
 | Put down a stack | Tap Put down | Q | X |
 | Change palette | Tap a color at the bottom of the pack | C | Left or right shoulder |
@@ -60,7 +60,7 @@ Gather **two stones and two timber**. One sparse tree yields enough timber. Afte
 
 Open **Pack → Craft → Campfire → Choose site**. Tap or drag to position the preview on dry, open ground near the Fighter. Green corners mark a valid spot. Red corners and a hint explain why a spot is blocked. Only **Build** spends the materials. The ring blocks movement without providing cover. Fires stay lit in the rain. The crackling follows the Sound effects slider and fades as you walk away.
 
-Approach a fire and tap it or **Rest**. The normal interaction also works when the fire is the closest target. Finish combat and move out of range of all living animals before resting.
+Approach a fire and tap it or **Camp**, then choose **Rest** or **Cook**. The normal interaction also works when the fire is the closest target. Finish combat and move out of range of living animals before resting or cooking.
 
 - **Short Rest** passes one game hour and restores one use of Second Wind. Uncheck **Spend Hit Die** to save your die for later. When injured, you can spend it to heal 1d10 plus Constitution (+2). The result appears over the Fighter.
 - **Long Rest** passes eight game hours and restores all HP, Hit Dice and Second Wind uses. After waking, 16 game hours must pass before another Long Rest. Each minute of exploration counts as an hour. Menus, combat and time outside the game do not advance this timer. The rest screen shows the remaining game time.
@@ -69,13 +69,32 @@ Approach a fire and tap it or **Rest**. The normal interaction also works when t
 | --- | --- | --- |
 | Choose recipe in Craft | Left / Right | D-pad left / right |
 | Move the site preview | WASD or arrows | D-pad |
-| Select rest or Hit Die option | Up / Down | D-pad up / down |
+| Switch between Rest and Cook | R or Left / Right | Left or right shoulder |
+| Select rest, Hit Die option or meal | Up / Down | D-pad up / down |
 | Choose, build, interact or confirm | E or Space | A |
 | Cancel | Esc | B |
 
+## Hunting and food
+
+After combat, walk up to a fallen animal. Tap the body or its floating icon, press E or use controller A. The boar yields two portions of raw meat, one hide and one bone. Each wolf yields one of each. The Fighter takes what fits in the pack. Any leftovers stay on the animal until you return.
+
+Use **Pack → Craft → Hide cloak** with one hide, one bone and one cattail. The cloak adds 1 AC while worn. You can put it on or take it off in the pack without changing your weapon.
+
+Choose **Camp → Cook** to make a meal. Cooking puts the meal in your pack. Select a portion and choose **Eat** anywhere outside combat. Berry and mushroom patches grow back at 06:00 each day unless a fire covers the patch.
+
+| Food | Ingredients | Hours restored |
+| --- | --- | --- |
+| Berries | Pick in the field | 4 |
+| Roast | 1 raw meat | 12 |
+| Stew | 1 raw meat and 1 mushroom | 18 |
+
+Each drumstick below the Fighter portrait represents six game hours. You start with 12 hours of food and can store up to 24 hours on the meter. At six hours the Fighter gets hungry. Both exploration and resting consume food.
+
+These are Survive's house rules. An empty meter causes one level of exhaustion. Another 12 consecutive hours without food bring it to the maximum of two. Each level subtracts 2 from the Fighter's d20 tests and 5 feet from movement speed. Eating stops the buildup. Finish a Long Rest with food left on the meter to remove one level.
+
 ### Continuing a game
 
-The game automatically resumes the field on this device. The save includes the day and time, the Fighter's position, health, equipment and pack, changes to plants and trees, dropped supplies, the fence, placed fires and each animal's position, health and current activity. Closing mid-fight returns to the most recent completed decision, with the same participants, target, initiative, remaining movement, actions and dice state. An interrupted animation may roll back to the preceding checkpoint.
+The game automatically resumes the field on this device. The save includes the day and time, the Fighter's position, health, food, exhaustion, equipment and pack, changes to plants and trees, dropped supplies, the fence, placed fires and each animal's position, health, current activity and remaining loot. Closing mid-fight returns to the most recent completed decision, with the same participants, target, initiative, remaining movement, actions and dice state. An interrupted animation may roll back to the preceding checkpoint.
 
 Two alternating local checkpoints (`user://field.sav` and `user://field.sav.bak`) keep the previous state available if the latest write is interrupted. Progress is local to the app installation or browser profile. On the web, allow site storage. In **Settings**, choose **New game** (N or controller Y) and confirm **Erase and restart** to reset the field and Fighter. Volume, handedness and palette are preserved.
 
@@ -111,7 +130,7 @@ Tap the eye above the backpack to crouch and move at 55% speed. The clock shows 
 
 Beyond the blue circles, darkness hides you from sight. Stepping into light can reveal you. Chopping a tree or harvesting reeds removes their cover. Multiple sources of cover give the same benefit as one.
 
-Entering a colored area while sneaking rolls Dexterity (Stealth), 1d20 + 4. Observers alerted by the same step share that roll. Each remembers it until you leave its detection area. A total of 12 keeps you hidden in amber, but crossing into red alerts the boar. A fresh approach gives you a new roll. Walking or standing up in a colored area triggers combat. Tap a nearby animal to engage voluntarily.
+Entering a colored area while sneaking rolls Dexterity (Stealth), 1d20 + 4 before exhaustion penalties. Observers alerted by the same step share that roll. Each remembers it until you leave its detection area. A total of 12 keeps you hidden in amber, but crossing into red alerts the boar. A fresh approach gives you a new roll. Walking or standing up in a colored area triggers combat. Tap a nearby animal to engage voluntarily.
 
 Survive adapts the SRD's reduced sight-based Perception in dim light and moderate foliage to its automatic crossing check. The colored areas, difficulty thresholds and hearing radius are game rules.
 
@@ -132,7 +151,7 @@ The action bar shows the round, remaining movement and a hint. During a roll, th
 - **Wind** uses a bonus action and one of two Second Wind uses. Heal up to 1d10 + 1 HP, then take your regular action if you still have it.
 - **End turn** lets enemies act in initiative order. The boar's straight 20-foot charge can knock you prone. You automatically spend half your speed getting up on your turn. At 6 HP or fewer, the boar gains Advantage on attacks. The roll display shows the chosen d20, modifier, total and result. “adv” and “dis” mark Advantage and Disadvantage.
 - These wolves have 7 HP, AC 12 and a 40-foot speed. Pack Tactics gives a wolf Advantage when its packmate is also next to the Fighter. An animal with 1 or 2 HP tries to escape on its turn. The rest of the fight continues.
-- **Flee** returns control where you stand. Leave each animal's detection area before it can spot you again. Animals keep their positions and wounds. If defeated, you recover at the crossroads with your pack. A fallen animal stays on the ground even after you exit and return.
+- **Flee** returns control where you stand. Leave each animal's detection area before it can spot you again. Animals keep their positions and wounds. If defeated, you recover at the crossroads with your pack. A fallen animal stays on the ground until fully harvested, even if you exit and return.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -174,11 +193,13 @@ godot --headless --path . --script tools/art/vines.gd
 godot --headless --path . --script tools/art/settings_icons.gd
 python3 tools/art/dice.py  # NumPy and Pillow
 python3 tools/art/forage.py
+python3 tools/art/hunt.py           # Pillow
 python3 tools/art/terrain.py
 python3 tools/art/encounter_audio.py
 python3 tools/art/wolf_audio.py
 python3 tools/art/woodcraft_audio.py
 python3 tools/art/campfire_audio.py  # NumPy and FFmpeg
+python3 tools/art/hunting_audio.py   # NumPy
 ```
 
 ## Build and test

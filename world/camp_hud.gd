@@ -7,10 +7,18 @@ const DICE := preload("res://world/roll_display.gd")
 const Fighter := preload("res://rules/fighter.gd")
 const DIM := Color("a5a59a")
 const TimeHUD := preload("res://world/time_hud.gd")
+const CRAFTS := [Pack.Item.AXE, -1, Pack.Item.CLOAK]
 
 var hud: Node2D
 var camp: Camp
-var fire_recipe := false
+var craft_index := 0
+var product: int:
+	get: return CRAFTS[craft_index]
+var fire_recipe: bool:
+	get: return product == -1
+var cooking := false
+var meal := Pack.Item.ROAST
+var _cooked := false
 var _preview: Fire
 var _reason := ""
 var _focus := 0
@@ -23,30 +31,50 @@ func _init(pack: Node2D, camps: Camp) -> void:
 
 
 func recipe_tab(fire: bool) -> Rect2:
-	return Rect2(hud._panel().position + Vector2(111 if fire else 15, 43), Vector2(90, 31))
+	return Rect2(hud._panel().position + Vector2(78 if fire else 15, 42), Vector2(60, 42))
+
+
+func cloak_tab() -> Rect2:
+	return Rect2(hud._panel().position + Vector2(141, 42), Vector2(60, 42))
+
+
+func _craft_tabs() -> Array[Rect2]:
+	return [recipe_tab(false), recipe_tab(true), cloak_tab()]
+
+
+func tap_recipe(point: Vector2) -> void:
+	var tabs := _craft_tabs()
+	for i in tabs.size():
+		if tabs[i].grow(1).has_point(point):
+			craft_index = i
+			hud.queue_redraw()
+			return
 
 
 func draw_recipes(p: Vector2) -> void:
-	for fire: bool in [false, true]:
-		var tab := recipe_tab(fire)
-		var active := fire == fire_recipe
+	var tabs := _craft_tabs()
+	for i in tabs.size():
+		var tab := tabs[i]
+		var item: int = CRAFTS[i]
+		var active := i == craft_index
 		hud._box(tab, hud.Frame.SELECTED if active else hud.Frame.POCKET)
-		if fire:
-			Fire.draw_icon(hud, Rect2(tab.position + Vector2(7, 7), Vector2(16, 16)))
+		var center := tab.get_center() - Vector2(0, 7)
+		if item < 0:
+			Fire.draw_icon(hud, Rect2(center - Vector2(8, 8), Vector2(16, 16)))
 		else:
-			hud._image(Pack.Item.AXE, tab.position + Vector2(15, 15), true)
-		hud._center(tab.grow_individual(-18, 0, 0, 0), "Campfire" if fire else "Stone axe",
+			hud._image(item, center, true)
+		var title: String = "Campfire" if item < 0 else Pack.NAMES[item]
+		hud._center(Rect2(tab.position + Vector2(0, 25), Vector2(60, 11)), title,
 			hud._colors.accent if active else hud.PAPER)
 	var pack = hud._field.pack
-	var note: String = "Set up camp to rest and recover." if fire_recipe else Pack.NOTES[Pack.Item.AXE]
-	var width: float = hud.FONT.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	hud._panel_text(p + Vector2(floorf((hud.PANEL.x - width) / 2), 81), note, hud._colors.body)
-	var recipe: Dictionary = Pack.CAMP_RECIPE if fire_recipe else Pack.AXE_RECIPE
+	var note: String = "Cook meals or rest by the fire." if fire_recipe else Pack.NOTES[product]
+	_center_line(p, 89, note, hud._colors.body)
+	var recipe: Dictionary = Pack.CAMP_RECIPE if fire_recipe else Pack.RECIPES[product]
 	var x := 48 if fire_recipe else 15
 	for item in recipe:
 		var have: int = pack.count(item)
 		var need: int = recipe[item]
-		var card := Rect2(p + Vector2(x, 101), Vector2(54, 60))
+		var card := Rect2(p + Vector2(x, 104), Vector2(54, 58))
 		hud._box(card, hud.Frame.POCKET)
 		hud._center(Rect2(card.position + Vector2(0, 6), Vector2(54, 11)), Pack.NAMES[item])
 		hud._image(item, card.get_center())
@@ -164,7 +192,9 @@ func _prompt() -> Rect2:
 	var width := 44 if hud._device == hud.Device.TOUCH else 56
 	var view: Rect2 = hud.get_viewport_rect().grow(-2)
 	var feet: Vector2 = _canvas() * hud.encounter._player.position
-	var avoid := [Rect2(feet - Vector2(18, 36), Vector2(36, 40)), hud._portrait(),
+	# Leave the column above the player clear for floating loot, even
+	# before it appears, so the tap target stays put during a harvest.
+	var avoid := [Rect2(feet - Vector2(18, 90), Vector2(36, 94)), hud._portrait().grow_individual(0, 0, 0, 22),
 		hud._bag_button(), hud._sneak_rect(), hud._settings_button(), hud._clock_rect().grow(8)]
 	if not hud._field.repaired:
 		avoid.append(hud._goal_rect())
@@ -172,7 +202,8 @@ func _prompt() -> Rect2:
 	# approaching from the north. Reuse exactly this rectangle for taps.
 	var x := clampf(point.x - width / 2, 2, view.end.x - width)
 	var box := Rect2(x, point.y - 54, width, 20)
-	for at: Vector2 in [box.position, Vector2(x, point.y + 11),
+	var side := feet.x - 18 - width if point.x <= feet.x else feet.x + 18
+	for at: Vector2 in [box.position, Vector2(side, point.y - 54), Vector2(x, point.y + 11),
 			point + Vector2(21, -22), point - Vector2(width + 21, 22)]:
 		box.position = at
 		if not view.encloses(box):
@@ -195,7 +226,7 @@ func draw_prompt() -> void:
 	var prompt := _prompt()
 	var label: String = hud._hint("E  ", "A  ") if focused() else ""
 	hud._box(prompt, hud.Frame.BUTTON)
-	hud._center(prompt, label + "Rest", hud._colors.accent)
+	hud._center(prompt, label + "Camp", hud._colors.accent)
 
 
 func tap_fire(point: Vector2) -> bool:
@@ -214,6 +245,8 @@ func open_rest() -> void:
 		hud.encounter._notify(error)
 		return
 	_focus = 0
+	cooking = false
+	_choose_meal(Pack.Item.ROAST)
 	_spend = _can_spend()
 	hud.toggle(hud.Menu.REST)
 
@@ -223,9 +256,27 @@ func _can_spend() -> bool:
 	return rules.hp < Fighter.MAX_HP and rules.hit_dice > 0
 
 
+func camp_tab(cook: bool) -> Rect2:
+	return hud._pack_tab(cook)
+
+
 func rest_button(index: int) -> Rect2:
-	return Rect2(hud._panel().position + Vector2(15, [86, 133, 176][index]),
-		Vector2(186, 34 if index == 1 else 44))
+	return Rect2(hud._panel().position + Vector2(15, [91, 132, 164][index]),
+		Vector2(186, 29 if index == 1 else 38))
+
+
+func meal_button(item: int) -> Rect2:
+	return Rect2(hud._panel().position + Vector2(15, 111 if item == Pack.Item.STEW else 62),
+		Vector2(186, 45))
+
+
+func cook_button() -> Rect2:
+	return hud._craft_button()
+
+
+func _choose_meal(item: int) -> void:
+	meal = item
+	_cooked = false
 
 
 func choose_rest(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
@@ -233,16 +284,32 @@ func choose_rest(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> v
 			or (tapped and hud._dismiss_at(event.position)):
 		hud.toggle()
 		return
-	if tapped:
+	var change := key in [KEY_R, KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT] or pad in [
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+	var vertical := key in [KEY_W, KEY_UP, KEY_S, KEY_DOWN] or pad in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]
+	var confirm := key in [KEY_ENTER, KEY_SPACE, KEY_E] or pad == JOY_BUTTON_A
+	if change or (tapped and camp_tab(not cooking).grow(2).has_point(event.position)):
+		cooking = not cooking
+		_cooked = false
+	elif cooking:
+		if confirm or (tapped and cook_button().has_point(event.position)):
+			_cooked = camp.cook(meal)
+		elif vertical:
+			_choose_meal(Pack.Item.STEW if meal == Pack.Item.ROAST else Pack.Item.ROAST)
+		elif tapped:
+			for item in Pack.COOKING:
+				if meal_button(item).has_point(event.position):
+					_choose_meal(item)
+	elif tapped:
 		for i in 3:
 			if rest_button(i).has_point(event.position):
 				_focus = i
 				_confirm()
 				break
-	elif key in [KEY_W, KEY_UP, KEY_S, KEY_DOWN] or pad in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+	elif vertical:
 		var up := key in [KEY_W, KEY_UP] or pad == JOY_BUTTON_DPAD_UP
 		_focus = posmod(_focus + (-1 if up else 1), 3)
-	elif key in [KEY_ENTER, KEY_SPACE, KEY_E] or pad == JOY_BUTTON_A:
+	elif confirm:
 		_confirm()
 	hud.queue_redraw()
 
@@ -255,46 +322,105 @@ func _confirm() -> void:
 		hud.toggle()
 
 
+func _center_line(p: Vector2, y: int, value: String, color: Color) -> void:
+	var width: float = hud.FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	hud._panel_text(p + Vector2(floorf((hud.PANEL.x - width) / 2), y), value, color)
+
+
+func _draw_cooking(p: Vector2) -> void:
+	var pack = hud._field.pack
+	var colors: Dictionary = hud._colors
+	hud._food_meter(p + Vector2(15, 41))
+	for item: int in Pack.COOKING:
+		var rect := meal_button(item)
+		var r := rect.position
+		var active := item == meal
+		hud._box(rect, hud.Frame.SELECTED if active else hud.Frame.POCKET)
+		hud._image(item, r + Vector2(20, 22))
+		hud._text(r + Vector2(38, 10), Pack.NAMES[item], colors.accent if active else hud.PAPER)
+		hud._text(r + Vector2(38, 25), "+%dh food" % Pack.FOOD[item])
+		hud.draw_rect(Rect2(r + Vector2(92, 8), Vector2(1, 29)), colors.line)
+		var recipe: Dictionary = Pack.COOKING[item]
+		var x := 120 if recipe.size() == 1 else 101
+		for ingredient: int in recipe:
+			var have: int = pack.count(ingredient)
+			var need: int = recipe[ingredient]
+			hud._image(ingredient, r + Vector2(x + 8, 22), true)
+			hud._text(r + Vector2(x + 17, 17), "%d/%d" % [have, need], hud.PAPER if have >= need else Color("ff9986"))
+			x += 40
+	var hint := "Eat cooked meals from your pack."
+	var ready := camp.can_cook(meal)
+	if _cooked:
+		hint = "%s in pack  •  %d" % [Pack.NAMES[meal], pack.count(meal)]
+	elif not pack.count(Pack.Item.MEAT):
+		hint = "Gather raw meat after a hunt."
+	elif meal == Pack.Item.STEW and not pack.count(Pack.Item.MUSHROOM):
+		hint = "Gather a mushroom for stew."
+	elif not ready:
+		hint = "Free a slot in your pack."
+	_center_line(p, 168, hint, colors.ready if _cooked else colors.muted)
+	var title := "Cook " + String(Pack.NAMES[meal]).to_lower()
+	hud._box(cook_button(), hud.Frame.SELECTED if ready else hud.Frame.POCKET)
+	hud._center(cook_button(), (hud._hint("E  ", "A  ") if ready else "") + title, colors.accent if ready else DIM)
+
+
 func draw_rest(p: Vector2) -> void:
 	var rules = hud.encounter.rules
 	var colors: Dictionary = hud._colors
+	for cook: bool in [false, true]:
+		var tab := camp_tab(cook)
+		var active := cooking == cook
+		hud._box(tab, hud.Frame.SELECTED if active else hud.Frame.BUTTON)
+		if cook:
+			hud._image(Pack.Item.STEW, tab.position + Vector2(15, 14), true)
+		else:
+			Fire.draw_icon(hud, Rect2(tab.position + Vector2(7, 6), Vector2(16, 16)))
+		var label := "Cook" if cook else "Rest"
+		if not active:
+			label = hud._hint("R  ", "RB  ") + label
+		hud._center(tab.grow_individual(-18, 0, 0, 0), label, colors.accent if active else hud.PAPER)
+	if cooking:
+		_draw_cooking(p)
+		return
 	var hour: float = hud.encounter.get_parent().daylight.hour
-	Fire.draw_icon(hud, Rect2(p + Vector2(15, 12), Vector2(16, 16)))
-	hud._panel_text(p + Vector2(38, 14), "Rest by the fire", colors.heading)
-	hud._panel_text(p + Vector2(144, 14), TimeHUD.time_text(hour), colors.body)
-	for y in [35, 78]:
-		hud.draw_rect(Rect2(p + Vector2(15, y), Vector2(186, 1)), colors.line)
-	hud._fighter_icon(0, p + Vector2(28, 57))
-	hud._panel_text(p + Vector2(45, 43), "HP  %d/%d" % [rules.hp, Fighter.MAX_HP], colors.body)
-	hud._panel_text(p + Vector2(45, 60), "Second Wind  %d/%d" % [rules.winds, Fighter.MAX_WINDS], colors.body)
+	hud._fighter_icon(0, p + Vector2(28, 54))
+	hud._panel_text(p + Vector2(45, 41), "HP  %d/%d" % [rules.hp, Fighter.MAX_HP], colors.body)
+	hud._panel_text(p + Vector2(45, 56), "Second Wind  %d/%d" % [rules.winds, Fighter.MAX_WINDS], colors.body)
 	var die := Rect2(0, DICE.ROW[Fighter.HIT_DIE] * DICE.CELL, DICE.CELL, DICE.CELL)
 	hud.draw_texture_rect_region(DICE.SHEET, Rect2(p + Vector2(132, 40), die.size), die)
-	hud._panel_text(p + Vector2(160, 43), "Hit Die", colors.heading)
-	hud._panel_text(p + Vector2(160, 60), "%d/%d" % [rules.hit_dice, Fighter.LEVEL], colors.body)
+	hud._panel_text(p + Vector2(160, 41), "Hit Die", colors.heading)
+	hud._panel_text(p + Vector2(160, 56), "%d/%d" % [rules.hit_dice, Fighter.LEVEL], colors.body)
+	hud._food_meter(p + Vector2(15, 70), true)
+	var note := "Enough food for a Long Rest."
+	if rules.food_hours <= Fighter.LONG_REST_HOURS:
+		note = "Eat first to avoid exhaustion."
+	elif rules.exhaustion > 0:
+		note = "A Long Rest eases exhaustion."
+	_center_line(p, 211, note, colors.muted)
 	for i in 3:
 		var r := rest_button(i)
 		var active: bool = hud._device != hud.Device.TOUCH and _focus == i
 		var enabled: bool = i == 0 or (i == 1 and _can_spend()) or (i == 2 and rules.hours_until_long_rest <= 0)
 		hud._box(r, hud.Frame.SELECTED if active else (hud.Frame.BUTTON if enabled and i != 1 else hud.Frame.POCKET))
 		if i == 1:
-			var spot := Rect2(r.position + Vector2(11, 9), Vector2(16, 16))
+			var spot := Rect2(r.position + Vector2(11, 6), Vector2(16, 16))
 			hud._box(spot, hud.Frame.POCKET)
 			if _spend:
 				hud._checkmark(spot.position + Vector2(4, 10))
 			var label := "Spend Hit Die   •   1d10 + 2 HP"
 			if not _can_spend():
 				label = "Health full" if rules.hp == Fighter.MAX_HP else "No Hit Die left"
-			hud._text(r.position + Vector2(34, 12), label, hud.PAPER if enabled else DIM)
+			hud._text(r.position + Vector2(34, 9), label, hud.PAPER if enabled else DIM)
 			continue
 		var hours := Fighter.SHORT_REST_HOURS if i == 0 else Fighter.LONG_REST_HOURS
 		var wake := hour + hours
-		TimeHUD.symbol(hud, r.position + Vector2(12, 14), wake, Color.WHITE if enabled else DIM)
+		TimeHUD.symbol(hud, r.position + Vector2(12, 11), wake, Color.WHITE if enabled else DIM)
 		var name := "Short Rest" if i == 0 else "Long Rest"
-		hud._text(r.position + Vector2(35, 9), "%s  •  %dh" % [name, hours], colors.accent if enabled else DIM)
+		hud._text(r.position + Vector2(35, 7), "%s  •  %dh" % [name, hours], colors.accent if enabled else DIM)
 		if enabled:
-			hud._text(r.position + Vector2(121, 9), "Wake " + TimeHUD.time_text(wake))
+			hud._text(r.position + Vector2(121, 7), "Wake " + TimeHUD.time_text(wake))
 		var info := "Recover 1 Second Wind" if i == 0 else "Restore HP, Hit Die and Wind"
 		if not enabled:
 			var minutes := ceili(rules.hours_until_long_rest * 60.0)
 			info = "Ready in %dh %02dm" % [minutes / 60, minutes % 60]
-		hud._text(r.position + Vector2(35, 24), info, hud.PAPER if enabled else DIM)
+		hud._text(r.position + Vector2(35, 21), info, hud.PAPER if enabled else DIM)

@@ -72,7 +72,7 @@ func _pack() -> void:
 	for file in ["fighter.png", "boar.png", "silver_wolf.png", "dusk_wolf.png"]:
 		_write("Godot/art/actors/" + file, FileAccess.get_file_as_bytes("res://art/actors/" + file))
 	_write("Godot/art/actors/stealth.png", Art.new().bake_stealth().save_png_to_buffer())
-	for file in ["items.png", "broken_rail.png"]:
+	for file in ["items.png", "broken_rail.png", "hunt.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
 	for file in ["supplies.png", "settings.png", "fighter.png", "initiative.png", "wolves.png", "dice.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
 		_write("Godot/art/ui/" + file, FileAccess.get_file_as_bytes("res://art/ui/" + file))
@@ -118,6 +118,13 @@ func _pack() -> void:
 	for i in symbols.size():
 		var symbol := fighter.get_region(Rect2i(24 + 16 * i, 0, 16, 16))
 		_write("Individual/ui/fighter_%s.png" % symbols[i], symbol.save_png_to_buffer())
+	var hunt := preload("res://art/forage/hunt.png").get_image()
+	var supplies := ["raw_meat", "hide", "bone", "roast", "stew", "hide_cloak"]
+	for i in supplies.size():
+		var icon := hunt.get_region(Rect2i(i * 24, 0, 24, 24))
+		var small := hunt.get_region(Rect2i(i * 16, 24, 16, 16))
+		_write("Individual/forage/%s_icon.png" % supplies[i], icon.save_png_to_buffer())
+		_write("Individual/ui/%s_small.png" % supplies[i], small.save_png_to_buffer())
 	var rows := ["icon", "field", "gathered"]
 	for y in rows.size():
 		for x in (names.size() if y == 0 else 5):

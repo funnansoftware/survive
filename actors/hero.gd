@@ -10,6 +10,7 @@ const CROUCH := [&"crouch_front", &"crouch_right", &"crouch_back", &"crouch_left
 const SNEAK := [&"sneak_front", &"sneak_right", &"sneak_back", &"sneak_left"]
 const GATHER := [&"gather_front", &"gather_right", &"gather_back", &"gather_left"]
 const CHOP := [&"chop_front", &"chop_right", &"chop_back", &"chop_left"]
+const Cloak := preload("res://actors/hide_cloak.gd")
 const Art := preload("res://actors/hero_art.gd")
 const TRAVELLER := preload("res://art/actors/traveller.tres")
 const FIGHTER := preload("res://art/actors/fighter.png")
@@ -24,6 +25,15 @@ const COMBAT := {
 static var _battle: SpriteFrames
 static var _stealth: SpriteFrames
 static var _woodcutter: SpriteFrames
+var _cloak: Cloak
+var cloak_equipped := false:
+	set(value):
+		if value == cloak_equipped:
+			return
+		cloak_equipped = value
+		if not _cloak:
+			_cloak = Cloak.new(self)
+		_cloak.show_layers(value)
 var axe_equipped := false
 var _view := Facing.FRONT
 
@@ -35,6 +45,11 @@ func _init() -> void:
 		_stealth = _field_frames(ImageTexture.create_from_image(Art.new().bake_stealth()))
 		_woodcutter = _field_frames(WOODCUTTER)
 	_explore()
+
+
+func _process(_delta: float) -> void:
+	if cloak_equipped:
+		_cloak.pose(self, _view)
 
 
 func _explore(sneaking := false, gathering := false) -> void:

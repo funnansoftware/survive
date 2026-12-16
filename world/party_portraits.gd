@@ -88,3 +88,47 @@ static func draw(hud, rect: Rect2, member) -> void:
 	for offset in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT]:
 		hud._center(Rect2(label.position + offset, label.size), value, hud.INK)
 	hud._center(label, value, hud.PAPER)
+
+
+const LEG := [
+	"..xxxx....",
+	".xhyyox...",
+	"xhyyoorx..",
+	"xyooorrx..",
+	"xooorrrx..",
+	".xrrrxbxx.",
+	"..xxxxhbxx",
+	".....xwhbx",
+	"......xxwx",
+	"........x.",
+]
+static var _food: ImageTexture
+
+
+# Four native ten-pixel drumsticks span exactly one portrait. Clip each
+# filled icon from the bottom so a partial meal stays visible in the field.
+static func draw_food(hud, rect: Rect2, member) -> void:
+	if not _food:
+		var image := Image.create(10, 10, false, Image.FORMAT_RGBA8)
+		var palette := {x=Color("191321"), h=Color("fff2a1"), y=Color("ffbf43"),
+			o=Color("e47a21"), r=Color("963418"), b=Color("b67b52"), w=Color("fff9e2")}
+		for y in 10:
+			for x in 10:
+				var c: String = LEG[y][x]
+				if c != ".":
+					image.set_pixel(x, y, palette[c])
+		_food = ImageTexture.create_from_image(image)
+	var pos := rect.position + Vector2(0, rect.size.y + 1)
+	if hud.encounter.party.size() > 1:
+		pos.y = rect.position.y - 11
+	var hours: float = member.food_hours
+	for i in 4:
+		var height := ceili(10 * clampf(hours / 6.0 - i, 0, 1))
+		var at := pos + Vector2(i * 10, 0)
+		hud.draw_texture(_food, at, Color("554955ef"))
+		if height > 0:
+			var region := Rect2(0, 10 - height, 10, height)
+			hud.draw_texture_rect_region(_food, Rect2(at + region.position, region.size), region,
+				Color("ff9976") if member.hungry() else Color.WHITE)
+	if member.exhaustion:
+		hud._outlined_text(pos + Vector2(2, 20), "Tired %d" % member.exhaustion, Color("ff9c75"))

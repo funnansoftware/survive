@@ -129,7 +129,7 @@ func closest(feet: Vector2, include_fallen := false) -> int:
 	var distance := INF
 	var best := -1
 	for id: int in animals:
-		if not include_fallen and rules.hp_for(id) == 0:
+		if rules.hp_for(id) == 0 and (not include_fallen or animals[id].loot.is_empty()):
 			continue
 		var d := feet.distance_squared_to(body_for(id).position)
 		if d < distance:
@@ -149,12 +149,13 @@ func snapshot() -> Dictionary:
 	for id: int in animals:
 		var animal := animals[id]
 		var entry := animal.brain.snapshot()
+		entry.loot = animal.loot.duplicate()
 		if id != Actor.BOAR:
 			entry.merge({feet=animal.body.position, facing=animal.brain.facing, hp=rules.hp_for(id),
 				total=animal.total, disengaged=animal.disengaged})
 		wildlife[id] = entry
 	return {
-		player=_player.position, view=_field.hero._view, sneaking=sneaking,
+		player=_player.position, view=_field.hero._view, sneaking=sneaking, survival=rules.survival_snapshot(),
 		hidden=boar.total > 0, stealth_total=boar.total, wildlife=wildlife,
 		disengaged=boar.disengaged, boar=_animal.position, facing=boar.brain.facing, boar_hp=rules.boar_hp,
 		hp=rules.hp, winds=rules.winds, hit_dice=rules.hit_dice,
@@ -173,12 +174,19 @@ func _valid_wildlife(data: Dictionary) -> bool:
 		var entry = data.wildlife.get(id)
 		if not entry is Dictionary or not Animal.Wildlife.valid_snapshot(entry):
 			return false
+		var hp = data.boar_hp if id == Actor.BOAR else entry.get("hp")
+		if not hp is int:
+			return false
+		if data.has("survival") or entry.has("loot"):
+			var alive: bool = hp > 0
+			if not entry.get("loot") is Dictionary or not Animal.valid_loot(id, alive, entry.loot):
+				return false
 		if id == Actor.BOAR:
 			continue
 		if not entry.get("feet") is Vector2 or not entry.feet.is_finite() \
 				or entry.feet != entry.feet.clamp(Vector2(16, 36), _field.size - Vector2(16, 9)):
 			return false
-		if not entry.get("hp") is int or entry.hp < 0 or entry.hp > Fighter.WOLF_HP \
+		if hp < 0 or hp > Fighter.WOLF_HP \
 				or not entry.get("total") is int or not entry.get("disengaged") is bool \
 				or entry.get("facing") not in [Vector2.LEFT, Vector2.RIGHT]:
 			return false
@@ -221,10 +229,15 @@ func valid_snapshot(data: Dictionary) -> bool:
 		return false
 	if not data.get("noisy", false) is bool or not data.get("turn") is Dictionary or not _valid_wildlife(data):
 		return false
+	var exhaustion := 0
+	if data.has("survival"):
+		if not data.survival is Dictionary or not Fighter.valid_survival(data.survival):
+			return false
+		exhaustion = data.survival.exhaustion
 	var turn: Dictionary = data.turn
 	if turn.is_empty():
 		return not data.hidden or data.sneaking
-	if data.sneaking or data.hidden or not Duel.valid_snapshot(turn):
+	if data.sneaking or data.hidden or not Duel.valid_snapshot(turn, exhaustion):
 		return false
 	var participants: Dictionary = turn.get("enemies", {Actor.BOAR: turn.boar})
 	for id: int in participants:
@@ -254,6 +267,7 @@ func restore(data: Dictionary) -> void:
 	rules.winds = data.winds
 	rules.hit_dice = data.hit_dice
 	rules.hours_until_long_rest = data.hours_until_long_rest
+	rules.restore_survival(data.get("survival", {}))
 	rules._dice.seed = data.dice_seed
 	rules._dice.state = data.dice_state
 	for id: int in animals:
@@ -261,6 +275,7 @@ func restore(data: Dictionary) -> void:
 		if data.has("wildlife"):
 			var entry: Dictionary = data.wildlife[id]
 			animal.brain.restore(entry)
+			animal.loot = entry.get("loot", Animal.yield_for(id)).duplicate()
 			if id != Actor.BOAR:
 				animal.body.position = entry.feet
 				animal.brain.facing = entry.facing
@@ -268,6 +283,8 @@ func restore(data: Dictionary) -> void:
 				animal.disengaged = entry.disengaged
 				rules.wolf_hp[id] = entry.hp
 		animal.body.collision_layer = 1 if rules.hp_for(id) else 0
+		if not rules.hp_for(id):
+			_field.gathering.offer_carcass(animal)
 	var turn: Dictionary = data.turn
 	if turn.is_empty():
 		_update_sight()
@@ -488,7 +505,7 @@ func _watch() -> void:
 			if rolled >= dc:
 				_field.save.request()
 				_notify("Stealth  %d + %d = %d   DC %d   Hidden" % [fighter_dice.faces[0],
-					Fighter.skill_bonus("Stealth"), rolled, dc], Color("baff9a"))
+					rules.skill_modifier("Stealth"), rolled, dc], Color("baff9a"))
 		if animal.total < dc:
 			last_stealth_dc = dc
 			_start_fight("Stealth  %d   DC %d" % [animal.total, dc], id)
@@ -501,6 +518,8 @@ func try_engage(screen := Vector2.INF) -> bool:
 	var id := closest(_player.position)
 	if screen.is_finite():
 		var world := get_global_transform_with_canvas().affine_inverse() * screen
+		if _field.gathering.tap_carcass(world):
+			return true
 		id = closest(world + Vector2.DOWN * 12)
 		if id == -1:
 			return false
@@ -723,9 +742,9 @@ func _start_fight(alert := "", primary: int = Actor.BOAR) -> void:
 	await _play("initiative", RollDisplay.SPIN)
 	preparing = false
 	var roll := duel.roll_for(Actor.FIGHTER)
-	var bonus := Fighter.initiative_bonus(Actor.FIGHTER)
+	var bonus := rules.initiative_modifier(Actor.FIGHTER)
 	var first := Fighter.name_for(duel.current_id())
-	log_line = "Initiative  %d+%d=%d   •   %s first" % [roll, bonus, roll + bonus, first]
+	log_line = "Initiative  %d%+d=%d   •   %s first" % [roll, bonus, roll + bonus, first]
 	hint = "You act first" if duel.player_turn else first + " acts first"
 	await _play("initiative", RollDisplay.LIFETIME - RollDisplay.SPIN)
 	await _enemy_turn()
@@ -763,7 +782,7 @@ func _ready_player() -> void:
 	selected = -1
 	reach = duel.reachable()
 	if duel.stood:
-		hint = "Stood up for 15 ft. Your turn."
+		hint = "Stood up. %d ft left." % duel.feet
 	elif duel.adjacent():
 		hint = "Moving away risks a hit."
 	else:
@@ -1033,6 +1052,7 @@ func _attack(charge := false, reactor := -1) -> void:
 			_leave()
 		else:
 			body_for(id).collision_layer = 0
+			_field.gathering.offer_carcass(animals[id])
 			duel.retreat(id)
 			if duel.enemies.is_empty():
 				_notify(hint)

@@ -13,6 +13,7 @@ const TIPS := [
 	"Eye to sneak. Blue is hearing.",
 	"Tap a foe to target. Attack to hit.",
 	"Wind heals. Flee to break away.",
+	"Tired? Eat, then take a Long Rest.",
 ]
 # Keep the credit in the game, including standalone APKs without NOTICE.
 const CREDIT := [
@@ -89,7 +90,7 @@ static func _abilities(hud, rules, colors: Dictionary) -> void:
 
 
 static func save_text(rules, index: int) -> String:
-	var save: int = rules.save_bonus(index)
+	var save: int = rules.save_modifier(index)
 	var label := "%s  •  Save %+d" % [ABILITY_NAMES[index], save]
 	if index in rules.SAVE_PROFICIENCIES:
 		label += "  •  Trained"
@@ -113,17 +114,19 @@ static func _save_tooltip(hud, rules, index: int) -> void:
 
 static func _stats(hud, rules, p: Vector2, colors: Dictionary) -> void:
 	if hud.sheet_ability < 0:
-		hud._panel_text(p + Vector2(15, 39), "AC %d" % rules.AC, colors.body)
-		hud._panel_text(p + Vector2(59, 39), "Speed 30 ft", colors.body)
+		hud._panel_text(p + Vector2(15, 39), "AC %d" % rules.armor_class(),
+			colors.ready if rules.cloak_equipped else colors.body)
+		hud._panel_text(p + Vector2(59, 39), "Speed %d ft" % rules.speed(), colors.body)
 		hud._panel_text(p + Vector2(135, 39), "Proficiency +%d" % rules.PROFICIENCY, colors.body)
 	else:
 		_save_tooltip(hud, rules, hud.sheet_ability)
 	_abilities(hud, rules, colors)
 	hud.draw_rect(Rect2(p + Vector2(15, 117), Vector2(186, 1)), colors.line)
 	var strength: int = rules.modifier(rules.Ability.STR)
-	_roll(hud, p + Vector2(46, 153), "Attack", 20, strength + rules.PROFICIENCY)
-	_roll(hud, p + Vector2(108, 153), "Damage", rules.damage_die, strength)
-	_roll(hud, p + Vector2(170, 153), "Initiative", 20, rules.modifier(rules.Ability.DEX))
+	_roll(hud, p + Vector2(46, 149), "Attack", 20, rules.attack_bonus())
+	_roll(hud, p + Vector2(108, 149), "Damage", rules.damage_die, strength)
+	_roll(hud, p + Vector2(170, 149), "Initiative", 20, rules.initiative_modifier(rules.Actor.FIGHTER))
+	hud._food_meter(p + Vector2(15, 178))
 
 
 static func _roll(hud, center: Vector2, label: String, sides: int, bonus: int) -> void:
@@ -153,7 +156,10 @@ static func _features(hud, rules, p: Vector2, colors: Dictionary) -> void:
 
 	hud._fighter_icon(3, p + Vector2(23, 79))
 	hud._panel_text(p + Vector2(38, 68), "Defense style", colors.heading)
-	hud._panel_text(p + Vector2(38, 81), "+%d AC while armored" % rules.DEFENSE_BONUS, colors.body)
+	var armor := "+%d AC while armored" % rules.DEFENSE_BONUS
+	if rules.cloak_equipped:
+		armor = "Style +%d AC  •  Hide cloak +1 AC" % rules.DEFENSE_BONUS
+	hud._panel_text(p + Vector2(38, 81), armor, colors.body)
 
 	if rules.wielding_axe:
 		hud._image(Pack.Item.AXE, p + Vector2(23, 110), true)
@@ -181,7 +187,10 @@ static func _features(hud, rules, p: Vector2, colors: Dictionary) -> void:
 
 static func _skills(hud, rules, p: Vector2, colors: Dictionary) -> void:
 	hud._panel_text(p + Vector2(15, 39), "• Trained", colors.ready)
-	hud._panel_text(p + Vector2(83, 39), "Includes proficiency +%d" % rules.PROFICIENCY, colors.muted)
+	var detail := "Includes proficiency +%d" % rules.PROFICIENCY
+	if rules.exhaustion:
+		detail = "Tired %d  •  -%d on d20" % [rules.exhaustion, rules.penalty()]
+	_right(hud, p + Vector2(201, 39), detail, colors.muted)
 	hud.draw_rect(Rect2(p + Vector2(15, 54), Vector2(186, 1)), colors.line)
 	hud.draw_rect(Rect2(p + Vector2(108, 59), Vector2(1, 130)), colors.line)
 	var skills: Array = rules.SKILLS.keys()
@@ -194,16 +203,16 @@ static func _skills(hud, rules, p: Vector2, colors: Dictionary) -> void:
 		hud._panel_text(pos, skill, color)
 		if trained:
 			hud._panel_text(pos + Vector2(65, 0), "•", color)
-		hud._panel_text(pos + Vector2(75, 0), "%+d" % rules.skill_bonus(skill), color)
+		hud._panel_text(pos + Vector2(75, 0), "%+d" % rules.skill_modifier(skill), color)
 
 
 static func _guide(hud, p: Vector2, colors: Dictionary) -> void:
 	for i in TIPS.size():
-		var pos := p + Vector2(15, 35 + i * 11)
+		var pos := p + Vector2(15, 35 + i * 10)
 		hud._panel_text(pos, "•", colors.heading)
 		hud._panel_text(pos + Vector2(9, 0), TIPS[i], colors.body)
-	hud.draw_rect(Rect2(p + Vector2(15, 81), Vector2(186, 1)), colors.line)
+	hud.draw_rect(Rect2(p + Vector2(15, 86), Vector2(186, 1)), colors.line)
 	for i in CREDIT.size():
 		# The field's bitmap font only has straight double quotes.
 		var line: String = CREDIT[i].replace("“", "\"").replace("”", "\"")
-		hud._panel_text(p + Vector2(15, 84 + i * 11), line, colors.muted)
+		hud._panel_text(p + Vector2(15, 90 + i * 10), line, colors.muted)

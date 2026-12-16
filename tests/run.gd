@@ -31,6 +31,8 @@ func _run() -> void:
 	preload("res://tests/duel.gd").run(check)
 	preload("res://tests/pack_rules.gd").run(check)
 	preload("res://tests/wildlife.gd").run(check)
+	preload("res://tests/hunt_inventory.gd").run(check)
+	preload("res://tests/hunt_stats.gd").run(check)
 	var field = await _new_field()
 	_check_art(field)
 	_check_grove(field)
@@ -123,6 +125,8 @@ func _run() -> void:
 	await preload("res://tests/daylight.gd").run(self, check)
 	await preload("res://tests/pack_encounter.gd").run(self, check)
 	await preload("res://tests/pack_behavior.gd").run(self, check)
+	await preload("res://tests/hunting.gd").run(self, check)
+	await preload("res://tests/hunt_camp.gd").run(self, check)
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
 

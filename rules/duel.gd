@@ -89,7 +89,12 @@ func snapshot() -> Dictionary:
 	}
 
 
-static func valid_snapshot(turn: Dictionary) -> bool:
+static func _movement(speed: int, standing: bool) -> int:
+	# Stand using half the budget. Only whole five-foot steps remain usable.
+	return floori(speed / 10.0) * 5 if standing else speed
+
+
+static func valid_snapshot(turn: Dictionary, exhaustion := 0) -> bool:
 	var bounds := Rect2i(Vector2i.ZERO, BattleGrid.SIZE)
 	for key in ["player", "boar"]:
 		if not turn.get(key) is Vector2i or not bounds.has_point(turn[key]):
@@ -99,7 +104,8 @@ static func valid_snapshot(turn: Dictionary) -> bool:
 			return false
 	if turn.player == turn.boar or not turn.get("round_number") is int or turn.round_number < 1:
 		return false
-	if not turn.get("feet") is int or turn.feet < 0 or turn.feet > (15 if turn.stood else 30) or turn.feet % 5 != 0:
+	var budget := _movement(Fighter.speed_at(exhaustion), turn.stood)
+	if not turn.get("feet") is int or turn.feet < 0 or turn.feet > budget or turn.feet % 5 != 0:
 		return false
 	if not turn.has("enemies"):
 		return _valid_legacy(turn)
@@ -161,7 +167,7 @@ func roll_for(id: int) -> int:
 
 
 func score_for(id: int) -> int:
-	return roll_for(id) + Fighter.initiative_bonus(id)
+	return roll_for(id) + rules.initiative_modifier(id)
 
 
 func _earlier(a: int, b: int) -> bool:
@@ -230,7 +236,7 @@ func _begin_turn() -> void:
 	bonus = player_turn
 	stood = player_turn and rules.prone
 	if player_turn:
-		feet = 15 if stood else 30
+		feet = _movement(rules.speed(), stood)
 		rules.prone = false
 		rules.dodging = false
 		_applied_to = -1

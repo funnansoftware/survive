@@ -1,7 +1,7 @@
 extends RefCounted
 ## Two alternating, checksummed checkpoints. A torn write can only damage the
 ## older slot. The payload contains values, never serialized Objects or Nodes.
-const VERSION := 3
+const VERSION := 4
 const MAX_BYTES := 1024 * 1024
 const HASH_SIZE := 32
 const INTERVAL := 2.0
@@ -48,7 +48,7 @@ static func _read(path: String) -> Dictionary:
 
 
 func _valid(record: Dictionary) -> bool:
-	if record.get("version") not in [1, 2, VERSION]:
+	if record.get("version") not in [1, 2, 3, VERSION]:
 		return false
 	if record.version >= 2 and (not record.get("hours") is float or not is_finite(record.hours)
 			or record.hours < 0 or record.hours > 24.0 * 1000000):
@@ -57,6 +57,7 @@ func _valid(record: Dictionary) -> bool:
 		and record.get("encounter") is Dictionary and record.get("fires") is Array \
 		and _field.gathering.valid_snapshot(record.gathering) \
 		and (record.version < 3 or record.encounter.has("wildlife")) \
+		and (record.version < 4 or (record.encounter.has("survival") and record.gathering.pack.has("cloak_equipped"))) \
 		and _field.encounter.valid_snapshot(record.encounter) \
 		and _field.camp.valid_sites(record.fires)
 

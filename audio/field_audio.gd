@@ -22,6 +22,12 @@ const PICKUPS := [
 	preload("res://audio/cattail.wav"),
 	preload("res://audio/stone.wav"), # Stone axe
 	preload("res://audio/stick.wav"), # Timber
+	preload("res://audio/mushroom.wav"), # Raw meat
+	preload("res://audio/cattail.wav"), # Hide
+	preload("res://audio/stick.wav"), # Bone
+	preload("res://audio/mushroom.wav"), # Roast
+	preload("res://audio/stone.wav"), # Stew bowl
+	preload("res://audio/cattail.wav"), # Hide cloak
 ]
 const REPAIR := preload("res://audio/repair.wav")
 const CUES := {
@@ -39,6 +45,9 @@ const CUES := {
 	"chop": preload("res://audio/chop.wav"),
 	"fell": preload("res://audio/fell.wav"),
 	"craft": preload("res://audio/craft.wav"),
+	"cook": preload("res://audio/cook.wav"),
+	"eat": preload("res://audio/eat.wav"),
+	"harvest": preload("res://audio/harvest.wav"),
 }
 const DEFAULT_LEVEL := preload("res://world/settings.gd").DEFAULT_LEVEL
 
@@ -147,7 +156,7 @@ func cue(event: String) -> void:
 	var voice := _cues[_next_cue]
 	_next_cue = (_next_cue + 1) % _cues.size()
 	voice.stream = CUES[event]
-	voice.pitch_scale = _random.randf_range(0.94, 1.06) if event in ["chop", "bite"] else 1.0
+	voice.pitch_scale = _random.randf_range(0.94, 1.06) if event in ["chop", "bite", "eat"] else 1.0
 	voice.play()
 
 

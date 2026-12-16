@@ -34,6 +34,8 @@ Both wolves use the same row order and stride as the boar, with an eighth row fo
 
 The cells in `art/forage/items.png` are 24 × 24 pixels. From left to right the columns show a stick, a stone, mushrooms, berries and cattails. The top row holds the pack icons, with a backpack and hammer in the last two cells. The second row shows each item in the field and the third shows what remains after gathering. Align both field rows at the bottom center. Use `art/forage/broken_rail.png` for the damaged fence.
 
+The six columns of `art/forage/hunt.png` contain raw meat, hide, bone, roast, stew and a hide cloak. The top row contains 24 × 24 pack icons. The second row starts at y = 24 and uses 16 × 16 cells for floating pickups. The field kit also includes each icon separately under `Individual/forage` and `Individual/ui`.
+
 ## Interface
 
 Use `art/ui/supplies.png` for the small icons. The seven 16 × 16 cells follow the same order as the pack icons. Each has its own outline and shading at this size. Draw both sets at native size on whole pixels.
