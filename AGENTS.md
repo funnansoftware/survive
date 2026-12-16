@@ -4,7 +4,7 @@ Survive is a top-down, pixel-art 2D survival crafting game made in Godot by Funn
 
 ## Engine and project layout
 
-- Use Godot 4.7.2, standard edition (GDScript, not .NET). CI, both dev containers and the export templates all use this version. Don't use APIs from other versions.
+- Use Godot 4.8, standard edition (GDScript, not .NET). CI, both dev containers and the export templates all use this version. Don't use APIs from other versions.
 - The root `project.godot` launches `world/field.tscn`. Use `tests/run.gd` for game integration tests. The original `tests/ci_fixture/` is a fallback only when the root project is missing.
 - The game project must keep the settings the fixture demonstrates:
   - the Compatibility renderer (`gl_compatibility`), which the web export needs

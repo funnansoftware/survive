@@ -12,6 +12,36 @@ static func _open(tree, path: String):
 	return field
 
 
+# Keep the original bytes from Godot 4.7.2 (91759f7, seed 11). Recreating
+# this checkpoint with the current editor would hide serialization changes.
+static func _legacy_save(tree, path: String, check: Callable) -> void:
+	var copied := DirAccess.copy_absolute("res://tests/field-4.7.2.sav", path)
+	check.call(copied == OK, "Copy the 4.7.2 checkpoint into a disposable slot.")
+	if copied != OK:
+		return
+	var field = _open(tree, path)
+	var fight = field.encounter
+	var gathering = field.gathering
+	check.call(gathering.pack.equipped == Item.AXE and fight.rules.wielding_axe
+		and gathering.pack.count(Item.CATTAIL) == 1 and gathering.camp_sites == [Vector2(911, 412)]
+		and is_equal_approx(fight.rules.hours_until_long_rest, 15.955),
+		"Restore the pack, equipped axe, fire and Long Rest timer from 4.7.2.")
+	check.call(Vector3i(1095, 416, Item.CATTAIL) in gathering.snapshot().harvested
+		and gathering._sources[Vector3i(849, 367, Item.TIMBER)] not in gathering._sites,
+		"Keep the seeded cattail clump harvested and the felled tree down.")
+	check.call(fight.active and fight.duel.player_turn and not fight.duel.action and fight.duel.bonus
+		and fight.rules.boar_hp == 9 and fight.rules.vexed and fight.duel.initiative.fighter == 15,
+		"Resume after the axe hit with initiative, Vex and the remaining bonus action.")
+	check.call(fight.rules.check("Stealth", 15).roll == 5, "Preserve the next d20 from 4.7.2.")
+	field.queue_free()
+	await tree.process_frame
+	field = _open(tree, path)
+	check.call(field.encounter.active and field.encounter.rules.check("Stealth", 15).roll == 7,
+		"Save again and reopen on the next roll without replaying a turn.")
+	field.queue_free()
+	await tree.process_frame
+
+
 static func run(tree, check: Callable) -> void:
 	var path := "user://camp-test-%d-%d.sav" % [OS.get_process_id(), Time.get_ticks_usec()]
 	var field = _open(tree, path)
@@ -152,7 +182,9 @@ static func run(tree, check: Callable) -> void:
 		and field.encounter._animal.collision_layer == 0 and field.encounter._animal.position == Vector2(458, 450)
 		and field.encounter.rules.hours_until_long_rest == 15.0 and field.gathering.camp_sites == [site],
 		"Recover the previous complete checkpoint with the dead boar and rest cooldown intact.")
+	check.call(field.save.clear_progress(), "Clear both test checkpoints before importing the old save.")
 	field.queue_free()
 	await tree.process_frame
+	await _legacy_save(tree, path, check)
 	for suffix in ["", ".bak"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))

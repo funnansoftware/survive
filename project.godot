@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Survive"
-config/features=PackedStringArray("4.7", "GL Compatibility")
+config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://art/icon.svg"
 run/main_scene="res://world/field.tscn"
 
