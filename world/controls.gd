@@ -130,7 +130,7 @@ func _release(id := FREE) -> void:
 
 
 func _draw() -> void:
-	if hud.encounter and hud.encounter.active:
+	if hud.open or (hud.encounter and hud.encounter.active):
 		return
 	# Keep the stick in its resting place until a drag actually starts.
 	var steering := finger != FREE and finger != _tap_id

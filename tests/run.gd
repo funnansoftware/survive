@@ -22,6 +22,7 @@ func _run() -> void:
 	preload("res://tests/sight.gd").run(check)
 	preload("res://tests/duel.gd").run(check)
 	var field = load("res://world/field.tscn").instantiate()
+	field.save_path = ""
 	root.add_child(field)
 	await physics_frame
 	_check_art(field)
@@ -92,10 +93,14 @@ func _run() -> void:
 	field.queue_free()
 	await process_frame
 	field = load("res://world/field.tscn").instantiate()
+	field.save_path = ""
 	root.add_child(field)
 	await physics_frame
 	await preload("res://tests/woodcraft.gd").run(self, field, check)
+	await preload("res://tests/field_snapshot.gd").run(self, field, check)
 	field.queue_free()
+	await process_frame
+	await preload("res://tests/camp.gd").run(self, check)
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
 

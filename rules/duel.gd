@@ -25,15 +25,62 @@ var stood: bool
 var _applied_mastery := false
 
 
-func _init(fighter: Fighter, board: BattleGrid, pc_cell: Vector2i, boar_cell: Vector2i) -> void:
+func _init(fighter: Fighter, board: BattleGrid, pc_cell: Vector2i, boar_cell: Vector2i,
+		saved_turn: Dictionary = {}) -> void:
 	rules = fighter
 	grid = board
 	player = pc_cell
 	boar = boar_cell
-	initiative = rules.initiative()
+	initiative = rules.initiative() if saved_turn.is_empty() else saved_turn.initiative.duplicate()
 	if not initiative.first:
 		turn_order.reverse()
-	_begin_turn()
+	if saved_turn.is_empty():
+		_begin_turn()
+		return
+	# Only the player's decision points are saved. Do not grant another turn
+	# or advance the dice stream when loading one.
+	turn_index = turn_order.find(Actor.FIGHTER)
+	round_number = saved_turn.round_number
+	feet = saved_turn.feet
+	action = saved_turn.action
+	bonus = saved_turn.bonus
+	stood = saved_turn.stood
+	_applied_mastery = saved_turn.applied_mastery
+	rules.dodging = saved_turn.dodging
+	rules.sapped = saved_turn.sapped
+	rules.vexed = saved_turn.vexed
+	rules.reaction = saved_turn.reaction
+
+
+func snapshot() -> Dictionary:
+	return {
+		player=player, boar=boar, initiative=initiative.duplicate(), round_number=round_number,
+		feet=feet, action=action, bonus=bonus, stood=stood, applied_mastery=_applied_mastery,
+		dodging=rules.dodging, sapped=rules.sapped, vexed=rules.vexed, reaction=rules.reaction,
+	}
+
+
+static func valid_snapshot(turn: Dictionary) -> bool:
+	var bounds := Rect2i(Vector2i.ZERO, BattleGrid.SIZE)
+	for key in ["player", "boar"]:
+		if not turn.get(key) is Vector2i or not bounds.has_point(turn[key]):
+			return false
+	for key in ["action", "bonus", "stood", "applied_mastery", "dodging", "sapped", "vexed", "reaction"]:
+		if not turn.get(key) is bool:
+			return false
+	if turn.player == turn.boar or not turn.get("round_number") is int or turn.round_number < 1:
+		return false
+	if not turn.get("feet") is int or turn.feet < 0 or turn.feet > (15 if turn.stood else 30) or turn.feet % 5 != 0:
+		return false
+	if not turn.get("initiative") is Dictionary:
+		return false
+	var order: Dictionary = turn.initiative
+	for key in ["fighter_roll", "boar_roll"]:
+		if not order.get(key) is int or order[key] < 1 or order[key] > 20:
+			return false
+	return (order.get("fighter") is int and order.get("boar") is int and order.get("first") is bool
+		and order.fighter == order.fighter_roll + Fighter.modifier(Fighter.Ability.DEX)
+		and order.boar == order.boar_roll and order.first == (order.fighter >= order.boar))
 
 
 func alive() -> bool:

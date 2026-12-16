@@ -74,10 +74,54 @@ static func run(check: Callable) -> void:
 		"Keep the rolled d10 even when full health caps healing.")
 	healing.hp = 2
 	check.call(healing.second_wind() == 2 and healing.hp == 4 and healing.winds == 0 and healing.wind_roll == 1,
-		"Two uses of Second Wind per field visit.")
+		"A level 1 Fighter starts with two uses of Second Wind.")
 	check.call(healing.second_wind() == 0 and healing.wind_roll == 0, "An unavailable Wind clears its die.")
+	_test_rest(check)
 
 	var a := Fighter.new(317)
 	var b := Fighter.new(317)
 	check.call(a.initiative() == b.initiative() and a.strike() == b.strike()
 		and a.gore(true) == b.gore(true), "An encounter seed reproduces rolls and damage.")
+
+
+static func _test_rest(check: Callable) -> void:
+	var fighter := Scripted.new([1, 10])
+	fighter.hp = 2
+	fighter.winds = 0
+	fighter.boar_hp = 4
+	var saved := fighter.rest(false)
+	check.call(saved == {healed=0, roll=0, winds=1} and fighter.hp == 2 and fighter.winds == 1
+		and fighter.hit_dice == 1, "A Short Rest can restore one Wind without spending the Hit Die.")
+	var spent := fighter.rest(false, true)
+	check.call(spent == {healed=3, roll=1, winds=1} and fighter.hp == 5 and fighter.winds == 2
+		and fighter.hit_dice == 0, "Spending a Hit Die heals 1d10 + CON.")
+	check.call(fighter.rest(false, true) == {healed=0, roll=0, winds=0} and fighter.rolls == [10]
+		and fighter.winds == 2, "Short Rests cannot replenish Hit Dice or exceed maximum Wind uses.")
+
+	fighter.winds = 0
+	var full := fighter.rest(true)
+	check.call(full == {healed=7, roll=0, winds=2} and fighter.hp == 12 and fighter.hit_dice == 1
+		and fighter.winds == 2 and fighter.boar_hp == 4 and fighter.hours_until_long_rest == 16.0,
+		"A Long Rest refills the Fighter's resources without healing the boar.")
+	fighter.rest(false, true)
+	check.call(fighter.hit_dice == 1 and fighter.rolls == [10] and fighter.hours_until_long_rest == 15.0,
+		"One hour passes on a Short Rest at full health, preserving the die.")
+	fighter.hp = 11
+	var capped := fighter.rest(false, true)
+	check.call(capped.healed == 1 and capped.roll == 10 and fighter.hp == 12 and fighter.hit_dice == 0,
+		"Hit Die healing is capped, keeping the natural roll for the overhead die.")
+	fighter.advance_hours(13.75)
+	fighter.hp = 1
+	check.call(fighter.rest(true).is_empty() and fighter.hp == 1 and fighter.hit_dice == 0
+		and fighter.hours_until_long_rest == 0.25, "An early Long Rest cannot advance the clock or heal.")
+	fighter.advance_hours(0.25)
+	check.call(not fighter.rest(true).is_empty(), "Exactly 16 hours after waking, a new Long Rest can begin.")
+	for i in 160:
+		fighter.advance_hours(0.1)
+	check.call(fighter.hours_until_long_rest == 0.0, "Fractional ticks never leave a tiny rest cooldown.")
+	fighter.advance_hours(24.0)
+	fighter.hp = 0
+	fighter.winds = 0
+	check.call(fighter.rest(false, true).is_empty() and fighter.rest(true).is_empty()
+		and fighter.hours_until_long_rest == 0.0 and fighter.hp == 0 and fighter.winds == 0,
+		"Neither rest can revive an unconscious Fighter.")

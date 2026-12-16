@@ -1,5 +1,7 @@
 extends Node2D
 ## All coordinates are world pixels. The player's origin is between the boots.
+const Camp := preload("res://world/camp.gd")
+const FieldSave := preload("res://world/field_save.gd")
 const Hero := preload("res://actors/hero.gd")
 const Pack := preload("res://world/inventory.gd")
 const WATER := preload("res://art/field/water.png")
@@ -24,6 +26,9 @@ var distance := 0.0
 var elapsed := 0.0
 var follow_position: Vector2
 var closing := false
+var camp: Camp
+var save: FieldSave
+var save_path := "" if OS.has_environment("SURVIVE_CI_SMOKE") else "user://field.sav"
 
 
 func _ready() -> void:
@@ -40,13 +45,19 @@ func _ready() -> void:
 	$Scenery.shadow(player, Vector2.ZERO, 12, 4)
 	player.add_child(hero)
 	hud.settings.levels_changed.connect($Audio.set_levels)
-	controls.interact_requested.connect(gathering.interact)
+	controls.interact_requested.connect(_interact)
 	gathering.setup($Actors, $Scenery, $Audio, size)
-	hud.setup(gathering, controls, encounter)
+	camp = Camp.new(self)
+	save = FieldSave.new(self, save_path)
+	hud.setup(gathering, controls, encounter, camp)
 	rain.setup(WATER)
 	encounter.setup(self, mirror)
 	gathering.pack.changed.connect(_equipment_changed)
 	$Scenery.tree_felled.connect(encounter._update_sight)
+	save.load_latest()
+	gathering.pack.changed.connect(save.request)
+	camp.update_nearest()
+	reflection.position = player.position
 	follow_position = player.position + FOCUS
 	camera.limit_right = int(size.x)
 	camera.limit_bottom = int(size.y)
@@ -61,6 +72,24 @@ func _ready() -> void:
 	tint.material = shade
 	$Interface.add_child(tint)
 	$Interface.move_child(tint, 0)
+
+
+func _interact() -> void:
+	if hud.open or encounter.active or camp.resting > 0 or gathering.busy:
+		return
+	if hud.campsite.focused():
+		hud.campsite.open_rest()
+	else:
+		gathering.interact()
+
+
+func new_game() -> void:
+	if closing or get_tree().current_scene != self or not save.clear_progress():
+		encounter._notify("Could not start a new game")
+		return
+	closing = true
+	$Audio.set_muted(true)
+	get_tree().reload_current_scene.call_deferred()
 
 
 func _equipment_changed() -> void:
@@ -97,7 +126,10 @@ func _follow(delta: float) -> void:
 	else:
 		follow_position = follow_position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
 	follow_position = follow_position.clamp(half, size - half)
-	camera.position = follow_position.round()
+	if camera.position != follow_position.round():
+		camera.position = follow_position.round()
+		if camp.nearest.is_finite() or hud._menu == hud.Menu.PLACE:
+			hud.queue_redraw()
 
 
 func _physics_process(delta: float) -> void:
@@ -106,14 +138,17 @@ func _physics_process(delta: float) -> void:
 	var before := player.position
 	var speed := SNEAK_SPEED if encounter.sneaking else WALK_SPEED
 	var movement: Vector2 = controls.movement()
-	player.velocity = Vector2.ZERO if gathering.busy or hud.open or encounter.active else movement * speed
+	var blocked: bool = gathering.busy or hud.open or encounter.active or camp.resting > 0
+	player.velocity = Vector2.ZERO if blocked else movement * speed
 	if not player.velocity.is_zero_approx():
 		player.move_and_slide()
 	player.position = player.position.clamp(Vector2(16, 36), size - Vector2(16, 9))
 	encounter.advance(delta)
+	camp.advance(delta)
 	_update_pose(before, delta)
 	if not encounter.active:
 		gathering.advance(delta, hero, reflection, not movement.is_zero_approx())
+	save.advance(delta, player.position != before)
 	_follow(delta)
 	var view := get_viewport_rect().size / camera.zoom
 	rain.advance(delta, Rect2(camera.position - view * 0.5, view))
@@ -126,7 +161,9 @@ func _update_pose(before: Vector2, delta: float) -> void:
 	elapsed += delta
 	var direction := traveled.normalized() if traveled.length() > 0.01 else Vector2.ZERO
 	reflection.position = player.position
-	if not gathering.busy and not encounter.posing():
+	if camp.resting > 0:
+		camp.pose()
+	elif not gathering.busy and not encounter.posing():
 		hero.pose(direction, distance, elapsed, encounter.sneaking)
 		reflection.pose(direction, distance, elapsed, encounter.sneaking)
 	# Use the individual boot for shoreline contacts. Entering clear water also
@@ -145,6 +182,9 @@ func _update_pose(before: Vector2, delta: float) -> void:
 
 
 func _notification(what: int) -> void:
+	if save and not closing and what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST,
+			NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_EXIT_TREE]:
+		save.flush()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not closing:
 		closing = true
 		$Audio.set_muted(true)

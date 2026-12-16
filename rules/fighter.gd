@@ -12,6 +12,10 @@ const TOOL_PROFICIENCIES := ["Woodcutting"]
 const ARMOR_TRAINING := ["Light", "Medium", "Heavy", "Shields"]
 const SAVE_PROFICIENCIES := [Ability.STR, Ability.CON]
 const MAX_HP := 12
+const HIT_DIE := 10
+const SHORT_REST_HOURS := 1
+const LONG_REST_HOURS := 8
+const LONG_REST_INTERVAL := 16
 const MAX_WINDS := 2
 const WIND_DIE := 10
 const DAMAGE_DIE := 8
@@ -33,6 +37,8 @@ const SKILLS := {
 const TRAINED := ["Athletics", "Perception", "Survival", "Stealth"]
 
 var hp := MAX_HP
+var hit_dice := LEVEL
+var hours_until_long_rest := 0.0
 var boar_hp := BOAR_HP
 var winds := MAX_WINDS
 var wind_roll := 0
@@ -123,6 +129,36 @@ func second_wind() -> int:
 	hp += restored
 	winds -= 1
 	return restored
+
+
+func advance_hours(hours: float) -> void:
+	if hours > 0.0:
+		hours_until_long_rest = maxf(0.0, hours_until_long_rest - hours)
+		if is_zero_approx(hours_until_long_rest):
+			hours_until_long_rest = 0.0
+
+
+# Apply a completed, uninterrupted rest. The field decides when it is safe.
+func rest(long_rest: bool, use_die := false) -> Dictionary:
+	if hp <= 0 or (long_rest and hours_until_long_rest > 0.0):
+		return {}
+	var prior_hp := hp
+	var prior_winds := winds
+	var roll := 0
+	if long_rest:
+		hp = MAX_HP
+		hit_dice = LEVEL
+		winds = MAX_WINDS
+		# The interval starts at the end of the eight hours of rest.
+		hours_until_long_rest = LONG_REST_INTERVAL
+	else:
+		advance_hours(SHORT_REST_HOURS)
+		winds = mini(MAX_WINDS, winds + 1)
+		if use_die and hit_dice > 0 and hp < MAX_HP:
+			roll = _die(HIT_DIE)
+			hit_dice -= 1
+			hp = mini(MAX_HP, hp + maxi(1, roll + modifier(Ability.CON)))
+	return {healed=hp - prior_hp, roll=roll, winds=winds - prior_winds}
 
 
 func _die(sides: int) -> int:

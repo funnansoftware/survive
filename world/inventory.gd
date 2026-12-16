@@ -5,16 +5,17 @@ enum Item { STICK, STONE, MUSHROOM, BERRIES, CATTAIL, AXE, TIMBER }
 const NAMES := ["Stick", "Stone", "Mushroom", "Berries", "Cattail", "Stone axe", "Timber"]
 const NOTES := [
 	"A sturdy branch for split rails.",
-	"A smooth river stone.",
+	"For axe heads and fire rings.",
 	"A red cap from the forest floor.",
 	"A handful of wild fruit.",
 	"Strong fibres for tools and rails.",
 	"Chop trees  •  1d6 + 3  •  Vex",
-	"Replaces 3 sticks in a fence.",
+	"Mend a fence or build a fire.",
 ]
 const REPAIR := {Item.STICK: 3, Item.CATTAIL: 2}
 const TIMBER_REPAIR := {Item.TIMBER: 1, Item.CATTAIL: 2}
 const AXE_RECIPE := {Item.STICK: 1, Item.STONE: 1, Item.CATTAIL: 1}
+const CAMP_RECIPE := {Item.STONE: 2, Item.TIMBER: 2}
 const RECIPES := {Item.AXE: AXE_RECIPE}
 const CAPACITY := 8
 const LIMIT := 4
@@ -33,6 +34,47 @@ var equipped := -1
 
 func _init() -> void:
 	slots.resize(CAPACITY)
+
+
+func snapshot() -> Dictionary:
+	var saved := []
+	for stack in slots:
+		saved.append({item=stack.item, count=stack.count} if stack else null)
+	return {slots=saved, equipped=equipped}
+
+
+static func valid_stack(data: Dictionary) -> bool:
+	return data.get("item") is int and data.item >= 0 and data.item < NAMES.size() \
+		and data.get("count") is int and data.count > 0 and data.count <= LIMIT \
+		and (data.item != Item.AXE or data.count == 1)
+
+
+static func valid_snapshot(data: Dictionary) -> bool:
+	if not data.get("slots") is Array or data.slots.size() != CAPACITY or not data.get("equipped") is int:
+		return false
+	var has_axe := false
+	for value in data.slots:
+		if value == null:
+			continue
+		if not value is Dictionary or not valid_stack(value):
+			return false
+		if value.item == Item.AXE:
+			if has_axe:
+				return false
+			has_axe = true
+	return data.equipped == -1 or (data.equipped == Item.AXE and has_axe)
+
+
+func restore(data: Dictionary) -> void:
+	# Preserve gaps and partial stacks. Using add() would reorder the pack.
+	for i in CAPACITY:
+		var value = data.slots[i]
+		slots[i] = null
+		if value != null:
+			slots[i] = Stack.new(value.item)
+			slots[i].count = value.count
+	equipped = data.equipped
+	emit_changed()
 
 
 func count(item: int) -> int:

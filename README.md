@@ -24,7 +24,7 @@ A gold arrow marks the nearest item in reach. Tap anywhere in the field to gathe
 
 Pick up the stick by your boots, then follow the road west for more. Gather cattails along the banks. Take **three sticks and two cattails** to the gap in the fence by the west sign. Stand just above or below the gap and use the same action to mend it. The repair uses those supplies and closes the gap. Tap the task for a hint.
 
-The pack holds eight stacks of up to four items each. You can also collect stones, mushrooms and berries. Put down a stack to free a slot and pick it up again later. The icon and quantity rise and fade at the pickup location. Restarting the game resets the pack, the field and the fence.
+The pack holds eight stacks of up to four items each. You can also collect stones, mushrooms and berries. Put down a stack to free a slot and pick it up again later. The icon and quantity rise and fade at the pickup location. The pack, dropped stacks and repairs persist when you reopen the game.
 
 Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The frames, lettering and thorny vines change together. The game remembers your palette on this device. Keyboard and controller shortcuts also work with the pack closed.
 
@@ -48,11 +48,36 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 
 Pick up the stick at spawn, walk southeast to the stone on the lower bank of the large puddle, then cross the water to the cattails. Open the backpack, choose **Craft**, then **Craft & equip**. The stone axe uses one stick, one stone and one cattail. The pack can hold one axe. A full pack can still craft if using up an ingredient frees a slot.
 
-Find the open tree by the fence northeast of the puddle. When the axe icon appears at a trunk, tap anywhere in the field to start chopping. Moving stops the sequence after the current swing. You can come back and finish later. The Fighter's Strength and Woodcutting proficiency give six points of progress per hit. Sparse trees take two hits and yield two timber. Full trees take three hits and yield three. Stumps are walkable, and the cleared space opens up sight and movement in combat. Cuts and stumps last for the current field visit.
+Find the open tree by the fence northeast of the puddle. When the axe icon appears at a trunk, tap anywhere in the field to start chopping. Moving stops the sequence after the current swing. You can come back and finish later. The Fighter's Strength and Woodcutting proficiency give six points of progress per hit. Sparse trees take two hits and yield two timber. Full trees take three hits and yield three. Stumps are walkable, and the cleared space opens up sight and movement in combat. Cuts and stumps carry over between sessions.
 
 Timber goes straight into the pack when the tree lands. If the full yield won't fit, pick it up by the stump later. At the west fence, one timber replaces the three sticks when available. You still need two cattails.
 
 Select the axe in **Pack** to switch between it and the Fighter's sword before combat. Dropping it also restores the sword. The sword deals 1d8 + 3 and applies Sap. The stone axe deals 1d6 + 3 and applies Vex, granting Advantage on the next attack against the boar through the end of your next turn. The character sheet follows the equipped weapon. Woodcutting proficiency, the recipe and harvesting are specific to Survive.
+
+## Building a campfire
+
+Gather **two stones and two timber**. One sparse tree yields enough timber. After making the axe, look for a stone on the path northwest of the large puddle and another southeast of the sparse tree by the fence.
+
+Open **Pack → Craft → Campfire → Choose site**. Tap or drag to position the preview on dry, open ground near the Fighter. Green corners mark a valid spot. Red corners and a hint explain why a spot is blocked. Only **Build** spends the materials. The ring blocks movement without providing cover. Fires stay lit in the rain. The crackling follows the Sound effects slider and fades as you walk away.
+
+Approach a fire and tap it or **Rest**. The normal interaction also works when the fire is the closest target. Finish combat and leave the living boar's detection range before resting.
+
+- **Short Rest** passes one game hour and restores one use of Second Wind. Uncheck **Spend Hit Die** to save your die for later. When injured, you can spend it to heal 1d10 plus Constitution (+2). The result appears over the Fighter.
+- **Long Rest** passes eight game hours and restores all HP, Hit Dice and Second Wind uses. After waking, 16 game hours must pass before another Long Rest. Each minute of exploration counts as an hour. Menus, combat and time outside the game do not advance this timer. The rest screen shows the remaining game time.
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Choose recipe in Craft | Left / Right | D-pad left / right |
+| Move the site preview | WASD or arrows | D-pad |
+| Select rest or Hit Die option | Up / Down | D-pad up / down |
+| Choose, build, interact or confirm | E or Space | A |
+| Cancel | Esc | B |
+
+### Continuing a game
+
+The game automatically resumes the field on this device. The save includes the Fighter's position, health, equipment and pack, changes to plants and trees, dropped supplies, the fence, placed fires and the boar's condition. Closing mid-fight returns to the most recent completed decision, with the same initiative, remaining movement, actions and dice state. An interrupted animation may roll back to the preceding checkpoint.
+
+Two alternating local checkpoints (`user://field.sav` and `user://field.sav.bak`) keep the previous state available if the latest write is interrupted. Progress is local to the app installation or browser profile. On the web, allow site storage. In **Settings**, choose **New game** (N or controller Y) and confirm **Erase and restart** to reset the field and Fighter. Volume, handedness and palette are preserved.
 
 ## The Fighter and the west fence
 
@@ -88,7 +113,7 @@ The action bar shows the round, remaining movement and a hint. During a roll, th
 - Tap the boar or **Attack** to approach and attack if you have enough movement. A hit applies the equipped weapon's mastery. **Dodge** or **Flee** also spends your action. Leaving the boar's reach by moving normally can provoke an opportunity attack. Confirm that move a second time.
 - **Wind** uses a bonus action and one of two Second Wind uses. Heal up to 1d10 + 1 HP, then take your regular action if you still have it.
 - **End turn** lets the boar pursue you. A straight 20-foot charge can knock you prone. You automatically spend half your speed getting up on your turn. At 6 HP or fewer, the boar gains Advantage on attacks. The roll display shows the chosen d20, modifier, total and result. “adv” and “dis” mark Advantage and Disadvantage.
-- **Flee** returns control where you stand. Leave the cone before the boar can spot you again. The boar keeps its position and wounds. If defeated, you recover at the crossroads with your pack. A fallen boar stays on the ground. Restarting resets the field.
+- **Flee** returns control where you stand. Leave the cone before the boar can spot you again. The boar keeps its position and wounds. If defeated, you recover at the crossroads with your pack. A fallen boar stays on the ground even after you exit and return.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -131,6 +156,7 @@ python3 tools/art/forage.py
 python3 tools/art/terrain.py
 python3 tools/art/encounter_audio.py
 python3 tools/art/woodcraft_audio.py
+python3 tools/art/campfire_audio.py  # NumPy and FFmpeg
 ```
 
 ## Build and test

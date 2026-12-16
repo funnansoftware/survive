@@ -1,6 +1,9 @@
 extends Node
 
 const RAIN := preload("res://audio/rain.ogg")
+const CAMPFIRE := preload("res://audio/campfire.ogg")
+const FIRE_NEAR := 28.0
+const FIRE_RANGE := 156.0
 const MUD := [
 	preload("res://audio/mud1.wav"),
 	preload("res://audio/mud2.wav"),
@@ -38,6 +41,8 @@ const CUES := {
 const DEFAULT_LEVEL := preload("res://world/settings.gd").DEFAULT_LEVEL
 
 var _rain: AudioStreamPlayer
+var _campfire: AudioStreamPlayer
+var _fire_gain := 0.0
 var _action: AudioStreamPlayer
 var _steps: Array[AudioStreamPlayer] = []
 var _cues: Array[AudioStreamPlayer] = []
@@ -59,6 +64,9 @@ func _ready() -> void:
 	_rain = AudioStreamPlayer.new()
 	add_child(_rain)
 	_rain.stream = RAIN
+	_campfire = AudioStreamPlayer.new()
+	add_child(_campfire)
+	_campfire.stream = CAMPFIRE
 	# A lingering splash can overlap a pickup without cutting it off.
 	_action = AudioStreamPlayer.new()
 	add_child(_action)
@@ -95,10 +103,35 @@ func _apply_levels() -> void:
 	elif not _rain.playing:
 		_rain.play()
 	_effects_gain = master * _effects_level / 100.0
+	_mix_campfire()
 	for voice: AudioStreamPlayer in _steps + _cues + [_action]:
 		voice.volume_linear = _effects_gain
 		if _effects_gain == 0.0:
 			voice.stop()
+
+
+func update_campfire(listener: Vector2, fires: Array[Vector2]) -> void:
+	if not _campfire:
+		return
+	# Use one decoder even in a cluster. Crossing between fires keeps the
+	# crackle continuous without stacking multiple copies of the same sound.
+	var nearest := FIRE_RANGE * FIRE_RANGE
+	for fire in fires:
+		nearest = minf(nearest, listener.distance_squared_to(fire))
+	var gain := 1.0 - smoothstep(FIRE_NEAR, FIRE_RANGE, sqrt(nearest))
+	if gain != _fire_gain:
+		_fire_gain = gain
+		_mix_campfire()
+
+
+func _mix_campfire() -> void:
+	var volume := _effects_gain * _fire_gain
+	if volume <= 0.0:
+		_campfire.stop()
+		return
+	_campfire.volume_linear = volume
+	if not _campfire.playing:
+		_campfire.play()
 
 
 func cue(event: String) -> void:

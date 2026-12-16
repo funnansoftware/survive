@@ -45,7 +45,7 @@ def run_godot(executable, args, scratch, env=None):
 def smoke(executable, args, scratch, fixture):
     marker = scratch / "scene-ready.txt"
     marker.unlink(missing_ok=True)
-    env = os.environ.copy()
+    env = dict(os.environ, SURVIVE_CI_SMOKE="1")
     if fixture:
         env["SURVIVE_CI_READY_FILE"] = str(marker)
     run_godot(executable, [*args, "--quit-after", "8"], scratch, env)

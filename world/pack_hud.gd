@@ -16,6 +16,7 @@ const RIGHT_VINES := Rect2(324, 108, 32, 42)
 const Settings := preload("res://world/settings.gd")
 const FighterSheet := preload("res://world/fighter_sheet.gd")
 const Portraits := preload("res://world/party_portraits.gd")
+const CampHUD := preload("res://world/camp_hud.gd")
 const BattleHUD := preload("res://world/encounter_hud.gd")
 const FIGHTER_ICONS := preload("res://art/ui/fighter.png")
 const SETTINGS_ICONS := preload("res://art/ui/settings.png")
@@ -67,7 +68,7 @@ const PANEL := Vector2(216, 236)
 const GOAL := Rect2(8, 8, 110, 39)
 
 enum Device { TOUCH, KEYS, PAD }
-enum Menu { NONE, PACK, SETTINGS, SHEET }
+enum Menu { NONE, PACK, SETTINGS, SHEET, PLACE, REST }
 enum Frame { PANEL, BUTTON, POCKET, SELECTED, CLOSE }
 
 class Pickup:
@@ -93,11 +94,14 @@ static var _eyes: ImageTexture
 var settings := Settings.new()
 var encounter: Node2D
 var battle: BattleHUD
+var campsite: CampHUD
 var sheet_page: int = FighterSheet.Page.FIGHTER
 var sheet_member := 0
 var sheet_ability := -1
 var _menu := Menu.NONE
 var _settings_row := 0
+var _new_game_prompt := false
+var _erase_selected := false
 var _pointer := FREE
 var open: bool:
 	get: return _menu != Menu.NONE
@@ -121,7 +125,7 @@ var _pickups: Array[Pickup] = []
 var _frames: Array[StyleBoxTexture] = []
 
 
-func setup(gathering: Gathering, controls, field_encounter) -> void:
+func setup(gathering: Gathering, controls, field_encounter, camp) -> void:
 	# Tile the edges and center at one texel per world pixel, even on odd widths.
 	for i in Frame.size():
 		var frame := StyleBoxTexture.new()
@@ -136,6 +140,7 @@ func setup(gathering: Gathering, controls, field_encounter) -> void:
 	_controls = controls
 	encounter = field_encounter
 	battle = BattleHUD.new(self, encounter)
+	campsite = CampHUD.new(self, camp)
 	_device = Device.TOUCH if controls.touch_device else Device.KEYS
 	gathering.notice.connect(_notify)
 	gathering.collected.connect(_collected)
@@ -269,10 +274,15 @@ func _swatch(index: int) -> Rect2:
 func toggle(menu := Menu.PACK, member := 0) -> void:
 	if _field.busy:
 		return
+	if _menu == Menu.PLACE:
+		campsite.finish()
+	if not open:
+		campsite.fire_recipe = false
 	_finish_slider()
 	_menu = Menu.NONE if open else menu
 	crafting = false
 	_settings_row = 0
+	_new_game_prompt = false
 	sheet_page = FighterSheet.Page.FIGHTER
 	sheet_member = member
 	sheet_ability = -1
@@ -313,6 +323,9 @@ func _pack_action() -> void:
 	if not crafting:
 		pack.toggle_equip(selected)
 		return
+	if campsite.fire_recipe:
+		campsite.begin()
+		return
 	# Stay on the recipe so a second tap cannot drop or unequip a new axe.
 	if pack.count(Pack.Item.AXE) > 0:
 		crafting = false
@@ -340,6 +353,9 @@ func _tap(point: Vector2) -> bool:
 		elif crafting:
 			if _craft_button().has_point(point):
 				_pack_action()
+			elif campsite.recipe_tab(not campsite.fire_recipe).grow(2).has_point(point):
+				campsite.fire_recipe = not campsite.fire_recipe
+				queue_redraw()
 		elif _equip_button().has_point(point):
 			_pack_action()
 		elif _drop_button().has_point(point):
@@ -418,11 +434,38 @@ func _drag_slider(event: InputEvent) -> void:
 			_finish_slider()
 
 
+func _new_game_button() -> Rect2:
+	return Rect2(_panel().position + Vector2(102, 7), Vector2(74, 25))
+
+
+func _confirmation_button(erase: bool) -> Rect2:
+	return Rect2(_panel().position + Vector2(15, 177 if erase else 133), Vector2(186, 36))
+
+
+func _confirm_input(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
+	var activate := key in [KEY_ENTER, KEY_SPACE, KEY_E] or pad == JOY_BUTTON_A
+	if key in [KEY_UP, KEY_DOWN, KEY_W, KEY_S] or pad in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		_erase_selected = not _erase_selected
+	elif key == KEY_ESCAPE or pad in [JOY_BUTTON_B, JOY_BUTTON_START] or (activate and not _erase_selected) \
+			or (tapped and (_dismiss_at(event.position) or _confirmation_button(false).has_point(event.position))):
+		_new_game_prompt = false
+	elif activate or (tapped and _confirmation_button(true).has_point(event.position)):
+		toggle()
+		encounter._field.new_game()
+	queue_redraw()
+
+
 func _settings_input(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
-	if key == KEY_ESCAPE or pad in [JOY_BUTTON_START, JOY_BUTTON_B]:
+	if _new_game_prompt:
+		_confirm_input(event, key, pad, tapped)
+	elif key == KEY_ESCAPE or pad in [JOY_BUTTON_START, JOY_BUTTON_B]:
 		toggle()
 	elif _pointer != FREE:
 		_drag_slider(event)
+	elif key == KEY_N or pad == JOY_BUTTON_Y or (tapped and _new_game_button().has_point(event.position)):
+		_new_game_prompt = true
+		_erase_selected = false
+		queue_redraw()
 	elif tapped:
 		var point: Vector2 = event.position
 		if _dismiss_at(point):
@@ -514,6 +557,14 @@ func handle(event: InputEvent) -> bool:
 		settings.toggle_mute()
 		queue_redraw()
 		return true
+	if campsite.camp.resting > 0:
+		return true
+	if _menu == Menu.PLACE:
+		campsite.placement(event, key, pad, tapped)
+		return true
+	if _menu == Menu.REST:
+		campsite.choose_rest(event, key, pad, tapped)
+		return true
 	if settings_open:
 		_settings_input(event, key, pad, tapped)
 		return true
@@ -535,7 +586,7 @@ func handle(event: InputEvent) -> bool:
 		encounter.toggle_sneak()
 		return true
 	if tapped:
-		return _tap(event.position) or encounter.try_engage(event.position)
+		return _tap(event.position) or campsite.tap_fire(event.position) or encounter.try_engage(event.position)
 	if not open and (key == KEY_Q or pad == JOY_BUTTON_X):
 		return encounter.try_engage()
 	if not open and (key == KEY_ESCAPE or pad == JOY_BUTTON_START):
@@ -556,6 +607,9 @@ func handle(event: InputEvent) -> bool:
 		elif key in [KEY_E, KEY_ENTER, KEY_SPACE] or pad == JOY_BUTTON_A:
 			_pack_action()
 		elif crafting:
+			if key in [KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+				campsite.fire_recipe = not campsite.fire_recipe
+				queue_redraw()
 			return true
 		elif key == KEY_Q or pad == JOY_BUTTON_X:
 			_drop()
@@ -642,15 +696,22 @@ func _hint(keys: String, pad: String) -> String:
 func _draw() -> void:
 	if not _field:
 		return
+	if _menu == Menu.PLACE:
+		campsite.draw_placement()
+		return
 	if open:
 		_draw_menu()
 		return
+	if campsite.camp.resting > 0 and campsite.camp._long_rest:
+		var shade := sin(PI * campsite.camp.resting / 1.6)
+		draw_rect(get_viewport_rect(), Color(0.035, 0.055, 0.14, shade * 0.76))
 	for i in encounter.party.size():
 		Portraits.draw(self, _portrait(i), encounter.party[i])
 	battle.draw_rolls()
 	if encounter.active:
 		battle.draw()
 		return
+	campsite.draw_prompt()
 	if not _pickups.is_empty():
 		_draw_pickups()
 	if not _field.repaired:
@@ -764,13 +825,29 @@ func _draw_menu() -> void:
 		_draw_settings(p)
 	elif _menu == Menu.SHEET:
 		FighterSheet.draw(self, encounter.party[sheet_member], sheet_page)
+	elif _menu == Menu.REST:
+		campsite.draw_rest(p)
 	else:
 		_draw_pack(p)
 
 
 func _draw_settings(p: Vector2) -> void:
 	_gear(p + Vector2(22, 18))
+	if _new_game_prompt:
+		_panel_text(p + Vector2(40, 13), "Start a new game?", _colors.heading)
+		draw_rect(Rect2(p + Vector2(15, 35), Vector2(186, 1)), _colors.line)
+		_panel_text(p + Vector2(16, 53), "This erases your Fighter's progress", _colors.body)
+		_panel_text(p + Vector2(16, 70), "and everything in this field.", _colors.body)
+		_panel_text(p + Vector2(16, 99), "Your settings will stay.", _colors.muted)
+		for erase: bool in [false, true]:
+			var r := _confirmation_button(erase)
+			var selected_action := _erase_selected == erase
+			_box(r, Frame.SELECTED if selected_action else Frame.BUTTON)
+			_center(r, "Erase and restart" if erase else "Keep playing", Color("ffad99") if erase else PAPER)
+		return
 	_panel_text(p + Vector2(40, 13), "Settings", _colors.heading)
+	_box(_new_game_button(), Frame.BUTTON)
+	_center(_new_game_button(), _hint("N  ", "Y  ") + "New game")
 	for y in [35, 166]:
 		draw_rect(Rect2(p + Vector2(15, y), Vector2(186, 1)), _colors.line)
 	for i in settings.levels.size():
@@ -889,28 +966,18 @@ func _draw_recipe(p: Vector2) -> void:
 	var axe := Pack.Item.AXE
 	var owned := pack.count(axe) > 0
 	var ready := pack.can_craft(axe)
-	var preview := Rect2(p + Vector2(15, 44), Vector2(42, 42))
-	_box(preview, Frame.SELECTED if owned else Frame.POCKET)
-	_image(axe, preview.get_center())
-	_panel_text(p + Vector2(64, 52), Pack.NAMES[axe], _colors.heading)
-	_panel_text(p + Vector2(64, 67), Pack.NOTES[axe], _colors.body)
-	draw_rect(Rect2(p + Vector2(15, 93), Vector2(186, 1)), _colors.line)
-	var x := 15
-	for item in Pack.AXE_RECIPE:
-		var have := pack.count(item)
-		var need: int = Pack.AXE_RECIPE[item]
-		var card := Rect2(p + Vector2(x, 101), Vector2(54, 60))
-		_box(card, Frame.POCKET)
-		_center(Rect2(card.position + Vector2(0, 6), Vector2(54, 11)), Pack.NAMES[item])
-		_image(item, card.get_center())
-		var counts := "%d/%d" % [have, need]
-		_center(Rect2(card.position + Vector2(0, 43), Vector2(54, 11)), counts,
-			_colors.accent if have >= need else PAPER)
-		if have >= need:
-			_checkmark(card.end - Vector2(13, 9))
-		x += 66
+	campsite.draw_recipes(p)
 	var hint := "Free a slot in your pack."
-	if pack.equipped == axe:
+	if campsite.fire_recipe:
+		ready = pack.has_materials(Pack.CAMP_RECIPE)
+		owned = false
+		if ready:
+			hint = "Choose dry, open ground."
+		elif pack.count(Pack.Item.TIMBER) < Pack.CAMP_RECIPE[Pack.Item.TIMBER]:
+			hint = "Chop a tree for timber."
+		else:
+			hint = "Look for stones near the banks."
+	elif pack.equipped == axe:
 		var action := _hint("Press E", "Press A")
 		hint = "Axe equipped  •  %s near a tree" % ("Tap" if action.is_empty() else action)
 	elif owned:
@@ -927,6 +994,8 @@ func _draw_recipe(p: Vector2) -> void:
 	_panel_text(p + Vector2((PANEL.x - width) / 2, 170), hint, _colors.ready if owned else _colors.muted)
 	var enabled := ready or owned
 	var title := "View in pack" if owned else "Craft & equip"
+	if campsite.fire_recipe:
+		title = "Choose site"
 	_box(_craft_button(), Frame.SELECTED if enabled else Frame.POCKET)
 	_center(_craft_button(), (_hint("E  ", "A  ") if enabled else "") + title,
 		_colors.accent if enabled else Color("97988c"))

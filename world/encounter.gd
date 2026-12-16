@@ -4,6 +4,7 @@ const Fighter := preload("res://rules/fighter.gd")
 const Grid := preload("res://rules/battle_grid.gd")
 const Duel := preload("res://rules/duel.gd")
 const Boar := preload("res://actors/boar.gd")
+const Hero := preload("res://actors/hero.gd")
 const RollDisplay := preload("res://world/roll_display.gd")
 const Sight := preload("res://rules/sight.gd")
 const CELL := 26
@@ -66,6 +67,7 @@ var _hidden := false
 var _disengaged := false
 var _fence_repaired := false
 var _obstacles: Array[Rect2] = []
+var _campfires: Array[Rect2] = []
 var _duration := 0.0
 var _elapsed := 0.0
 var _motion := ""
@@ -98,6 +100,89 @@ func setup(field, mirror: ShaderMaterial) -> void:
 	field.get_node("Reflections").add_child(_reflection)
 	_update_sight()
 	_pose()
+
+
+func can_snapshot() -> bool:
+	# A suspended animation may have spent an action without resolving it.
+	return not locked and not preparing and (not active or (duel.player_turn and duel.alive()))
+
+
+func snapshot() -> Dictionary:
+	return {
+		player=_player.position, view=_field.hero._view, sneaking=sneaking, hidden=_hidden,
+		disengaged=_disengaged, boar=_animal.position, facing=_facing, boar_hp=rules.boar_hp,
+		hp=rules.hp, winds=rules.winds, hit_dice=rules.hit_dice,
+		hours_until_long_rest=rules.hours_until_long_rest,
+		dice_seed=rules._dice.seed, dice_state=rules._dice.state,
+		turn=duel.snapshot() if active else {},
+	}
+
+
+func valid_snapshot(data: Dictionary) -> bool:
+	for key in ["player", "boar"]:
+		if not data.get(key) is Vector2:
+			return false
+		var feet: Vector2 = data[key]
+		if not feet.is_finite() or feet != feet.clamp(Vector2(16, 36), _field.size - Vector2(16, 9)):
+			return false
+	for key in ["sneaking", "hidden", "disengaged"]:
+		if not data.get(key) is bool:
+			return false
+	if not data.get("facing") is Vector2 or data.facing not in [Vector2.LEFT, Vector2.RIGHT]:
+		return false
+	var limits := {hp=Fighter.MAX_HP, boar_hp=Fighter.BOAR_HP, winds=Fighter.MAX_WINDS,
+		hit_dice=Fighter.LEVEL, view=Hero.Facing.size() - 1}
+	for key in limits:
+		if not data.get(key) is int or data[key] < 0 or data[key] > limits[key]:
+			return false
+	if data.hp == 0 or not data.get("dice_seed") is int or not data.get("dice_state") is int:
+		return false
+	var hours = data.get("hours_until_long_rest")
+	if not hours is float or not is_finite(hours) or hours < 0 or hours > Fighter.LONG_REST_INTERVAL:
+		return false
+	if not data.get("turn") is Dictionary:
+		return false
+	var turn: Dictionary = data.turn
+	if turn.is_empty():
+		return not data.hidden or data.sneaking
+	return (data.boar_hp > 0 and not data.sneaking and not data.hidden and Duel.valid_snapshot(turn)
+		and data.player == data.boar + Vector2(turn.player - turn.boar) * CELL)
+
+
+func restore(data: Dictionary) -> void:
+	# Called on a fresh field, after restoring the obstacles and equipment.
+	_player.position = data.player
+	_field.reflection.position = data.player
+	_field.hero._view = data.view
+	_field.reflection._view = data.view
+	_animal.position = data.boar
+	_facing = data.facing
+	sneaking = data.sneaking
+	_hidden = data.hidden
+	_disengaged = data.disengaged
+	rules.hp = data.hp
+	rules.boar_hp = data.boar_hp
+	rules.winds = data.winds
+	rules.hit_dice = data.hit_dice
+	rules.hours_until_long_rest = data.hours_until_long_rest
+	rules._dice.seed = data.dice_seed
+	rules._dice.state = data.dice_state
+	if cleared:
+		_animal.collision_layer = 0
+	var turn: Dictionary = data.turn
+	if turn.is_empty():
+		_update_sight()
+		_field.hero.pose(Vector2.ZERO, 0, 0, sneaking)
+		_field.reflection.pose(Vector2.ZERO, 0, 0, sneaking)
+	else:
+		_enter_board()
+		_origin = _animal.position - Vector2(turn.boar) * CELL
+		duel = Duel.new(rules, _terrain(), turn.player, turn.boar, turn)
+		_ready_player()
+		if not duel.action:
+			hint = "Action spent. Move or end turn."
+	_pose()
+	_field.hud.queue_redraw()
 
 
 func point(cell: Vector2i) -> Vector2:
@@ -146,24 +231,28 @@ func _update_sight() -> void:
 	# Trunks, rails and posts share their real world footprints with the grid.
 	_fence_repaired = _field.gathering.repaired
 	_obstacles.clear()
+	_campfires.clear()
 	for body in _field.get_node("Actors").find_children("*", "StaticBody2D", true, false):
 		var hit: CollisionShape2D = body.get_child(0)
 		var shape: RectangleShape2D = hit.shape
-		_obstacles.append(Rect2(hit.global_position - shape.size / 2, shape.size))
-	sight.update(_animal.position, _facing, _obstacles)
+		# A low fire blocks a step but doesn't hide the traveller.
+		var barriers := _campfires if body.is_in_group("campfire") else _obstacles
+		barriers.append(Rect2(hit.global_position - shape.size / 2, shape.size))
+	sight.update(_animal.position, Vector2.ZERO if cleared else _facing, _obstacles)
 	queue_redraw()
 
 
 func _terrain() -> Grid:
 	var board := Grid.new()
 	var bounds := Rect2(Vector2(16, 36), _field.size - Vector2(32, 45))
+	var barriers := _obstacles + _campfires
 	for y in Grid.SIZE.y:
 		for x in Grid.SIZE.x:
 			var cell := Vector2i(x, y)
 			var feet := point(cell)
 			if not bounds.has_point(feet):
 				board.blocked[cell] = true
-			for box in _obstacles:
+			for box in barriers:
 				if box.grow(CELL * 0.5).has_point(feet):
 					board.blocked[cell] = true
 					break
@@ -205,10 +294,10 @@ func toggle_sneak() -> void:
 
 
 func _watch() -> void:
-	if cleared:
-		return
 	if _field.gathering.repaired != _fence_repaired:
 		_update_sight()
+	if cleared:
+		return
 	if not sight.contains(_player.position):
 		_hidden = false
 		_disengaged = false
@@ -336,7 +425,8 @@ func _play(kind: String, seconds: float) -> void:
 	await animation_finished
 
 
-func _start_fight(alert := "") -> void:
+func _enter_board() -> void:
+	_update_sight()
 	_field.controls._release()
 	_field.gathering._focus(null)
 	_field.gathering.hide()
@@ -351,6 +441,9 @@ func _start_fight(alert := "") -> void:
 	cursor = NO_CELL
 	selected = -1
 
+
+func _start_fight(alert := "") -> void:
+	_enter_board()
 	# Form the grid around the two actors wherever they met. The boar stays put.
 	var offset := Vector2i(((_player.position - _animal.position) / CELL).round())
 	var boar := Grid.SIZE / 2 - offset / 2
@@ -438,6 +531,7 @@ func act(index: int) -> void:
 					hint = "Sap applied. Move or end turn." if rules.sapped else "Miss. Move or end turn."
 		Action.DODGE:
 			duel.dodge()
+			_field.save.request()
 			log_line = "Dodge    Harder to hit until your turn"
 			hint = "Dodging. Move or end turn."
 		Action.WIND:
@@ -579,6 +673,7 @@ func _float(where: Vector2, label: String, color: Color) -> void:
 
 func _leave() -> void:
 	duel = null
+	_field.save.request()
 	fighter_dice.clear()
 	boar_dice.clear()
 	# Resume at the last position. Allow an exit before the boar can engage again.

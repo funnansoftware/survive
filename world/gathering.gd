@@ -52,6 +52,7 @@ class Spot:
 	var sprite: Node2D
 	var amount := 1
 	var dropped := false
+	var harvested := false
 	var hardness := 0
 	var cut := 0
 
@@ -61,11 +62,16 @@ class Spot:
 		action = verb
 
 var pack := Pack.new()
+var camp_sites: Array[Vector2] = []
 var repaired := false
 var target: Spot
 var busy := false
 var progress := 0.0
 var _sites: Array[Spot] = []
+# The source key is (ground x, ground y, item). Moving a dropped stack or
+# inserting a new pickup never changes the identity of an existing plant.
+var _sources: Dictionary[Vector3i, Spot] = {}
+var _fence: Spot
 var _actors: Node2D
 var _player: CharacterBody2D
 var _scenery: Node2D
@@ -93,13 +99,87 @@ func setup(actors: Node2D, scenery, audio: Node, bounds: Vector2) -> void:
 			_sites.append(Spot.new(kind, sprite))
 	for plant in scenery.cattails:
 		_sites.append(Spot.new(Pack.Item.CATTAIL, plant))
-	_sites.append(Spot.new(-1, scenery.west_fence, Action.MEND))
+	_fence = Spot.new(-1, scenery.west_fence, Action.MEND)
+	_sites.append(_fence)
 	for tree: Sprite2D in scenery.trees:
 		var site := Spot.new(Pack.Item.TIMBER, tree, Action.CHOP)
 		site.amount = 2 if tree.position in scenery.SPARSE else 3
 		site.hardness = site.amount * 6
 		_sites.append(site)
+	for site in _sites:
+		if site != _fence:
+			var point := site.sprite.position
+			_sources[Vector3i(point.x, point.y, site.item)] = site
 	pack.changed.connect(_pack_changed)
+	_find_target()
+
+
+func snapshot() -> Dictionary:
+	var harvested := []
+	var cuts := {}
+	var drops := []
+	for key in _sources:
+		var site := _sources[key]
+		if site.harvested:
+			harvested.append(key)
+		elif site.cut > 0:
+			cuts[key] = {progress=site.cut, side=(site.sprite as FieldTree).cut_side()}
+	for site in _sites:
+		if site.dropped:
+			drops.append({point=site.sprite.position, item=site.item, count=site.amount})
+	return {pack=pack.snapshot(), repaired=repaired, harvested=harvested, cuts=cuts, drops=drops}
+
+
+func valid_snapshot(data: Dictionary) -> bool:
+	if not data.get("pack") is Dictionary or not Pack.valid_snapshot(data.pack) \
+			or not data.get("repaired") is bool or not data.get("harvested") is Array \
+			or not data.get("cuts") is Dictionary or not data.get("drops") is Array:
+		return false
+	var seen := {}
+	for key in data.harvested:
+		if not key is Vector3i or not _sources.has(key) or _sources[key].action != Action.PICKUP \
+				or seen.has(key):
+			return false
+		seen[key] = true
+	for key in data.cuts:
+		if not key is Vector3i or not _sources.has(key) or _sources[key].action != Action.CHOP:
+			return false
+		var cut = data.cuts[key]
+		if not cut is Dictionary or not cut.get("progress") is int \
+				or cut.progress <= 0 or cut.progress > _sources[key].hardness \
+				or not cut.get("side") is int or cut.side not in [-1, 1]:
+			return false
+	# No source yields more than one full stack, even when split up later.
+	if data.drops.size() > _sources.size() * Pack.LIMIT:
+		return false
+	for stack in data.drops:
+		if not stack is Dictionary or not Pack.valid_stack(stack) \
+				or not stack.get("point") is Vector2 or not stack.point.is_finite() \
+				or not Rect2(Vector2.ZERO, _bounds).has_point(stack.point):
+			return false
+	return true
+
+
+func restore(data: Dictionary) -> void:
+	# Apply validated changes to a freshly populated field, before its first
+	# frame. The encounter refreshes its sight geometry once after the load.
+	_focus(null)
+	for key in data.harvested:
+		_exhaust(_sources[key])
+	if data.repaired:
+		_exhaust(_fence)
+	for key in data.cuts:
+		var site := _sources[key]
+		site.cut = data.cuts[key].progress
+		var felled := site.cut == site.hardness
+		var strikes := ceili(float(site.cut) / Fighter.chop_power())
+		(site.sprite as FieldTree).restore_cut(data.cuts[key].side, strikes, felled)
+		if felled:
+			_scenery.trees.erase(site.sprite)
+			_sites.erase(site)
+	for stack in data.drops:
+		_loose_stack(stack.item, stack.count, stack.point)
+	pack.restore(data.pack)
 	_find_target()
 
 
@@ -228,6 +308,12 @@ func _drop_point() -> Vector2:
 		if not Rect2(Vector2(12, 24), _bounds - Vector2(24, 25)).has_point(point):
 			continue
 		var clear := true
+		for fire in camp_sites:
+			if point.distance_squared_to(fire) < 24 * 24:
+				clear = false
+				break
+		if not clear:
+			continue
 		for site in _sites:
 			if point.distance_squared_to(site.sprite.position) < 18 * 18:
 				clear = false
@@ -237,28 +323,36 @@ func _drop_point() -> Vector2:
 	return Vector2.INF
 
 
+func _exhaust(site: Spot) -> void:
+	_sites.erase(site)
+	if site.action == Action.MEND:
+		_scenery.mend_fence()
+		repaired = true
+		return
+	if not site.dropped:
+		site.harvested = true
+		_sprite(site.item, 2, site.sprite.position)
+	if site.item == Pack.Item.CATTAIL and not site.dropped:
+		site.sprite.hide()
+	else:
+		site.sprite.queue_free()
+
+
 func _apply() -> void:
 	var item := target.item
 	var point := target.sprite.position
 	if target.action == Action.MEND:
 		if not pack.consume(fence_recipe()):
 			return
-		_scenery.mend_fence()
-		repaired = true
+		_exhaust(target)
 		_audio.repair()
 		notice.emit("West fence repaired", HAMMER)
 	else:
 		if not pack.add(item, target.amount):
 			return
-		if not target.dropped:
-			_sprite(item, 2, point)
-		if item == Pack.Item.CATTAIL and not target.dropped:
-			target.sprite.hide()
-		else:
-			target.sprite.queue_free()
+		_exhaust(target)
 		_audio.collect(item)
 		collected.emit(item, target.amount, _player.position)
-	_sites.erase(target)
 	_burst = point - Vector2(0, 10)
 	_age = 0.0
 	_focus(null)

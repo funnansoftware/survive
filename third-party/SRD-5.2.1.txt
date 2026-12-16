@@ -5,5 +5,6 @@ Commons Attribution 4.0 International License, available at
 https://creativecommons.org/licenses/by/4.0/legalcode.
 
 Survive adapts selected level 1 Fighter features, the boar's statistics
-and the rules for movement and turns to a small field encounter. The
-character build, trail choices and encounter layout are specific to Survive.
+and rules for movement, turns, Short Rests and Long Rests. The character
+build, field encounter, campfire requirement and travel clock are specific
+to Survive.

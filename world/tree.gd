@@ -34,6 +34,28 @@ func _ready() -> void:
 	set_process(false)
 
 
+func cut_side() -> int:
+	return int(_side)
+
+
+func restore_cut(side: int, strikes: int, felled: bool) -> void:
+	# Reuse the same root, reflection and collision changes as a live hit,
+	# without replaying the swing, the falling crown or the particle burst.
+	hit(Vector2(side, 0), felled)
+	_cuts = strikes
+	_age = IMPACT + 0.56
+	if felled:
+		_remove_crown()
+	set_process(false)
+
+
+func _remove_crown() -> void:
+	crown_shadow.queue_free()
+	_crown.queue_free()
+	_mirror.queue_free()
+	_crown = null
+
+
 func hit(direction: Vector2, felled: bool) -> void:
 	_side = -1.0 if direction.x < 0.0 else 1.0
 	_falling = felled
@@ -115,10 +137,7 @@ func _process(delta: float) -> void:
 		_crown.modulate.a = opacity
 		_mirror.modulate.a = opacity
 		if opacity <= 0.0:
-			crown_shadow.queue_free()
-			_crown.queue_free()
-			_mirror.queue_free()
-			_crown = null
+			_remove_crown()
 			return
 	elif _age >= 0.54:
 		angle = 0.0
