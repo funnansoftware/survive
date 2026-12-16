@@ -14,6 +14,9 @@ const BAG_VINES := Rect2(244, 108, 47, 47)
 const LEFT_VINES := Rect2(292, 108, 32, 42)
 const RIGHT_VINES := Rect2(324, 108, 32, 42)
 const Settings := preload("res://world/settings.gd")
+const FighterSheet := preload("res://world/fighter_sheet.gd")
+const BattleHUD := preload("res://world/encounter_hud.gd")
+const FIGHTER_ICONS := preload("res://art/ui/fighter.png")
 const SETTINGS_ICONS := preload("res://art/ui/settings.png")
 const VOLUME_LABELS := ["Master", "Rain", "Sound effects"]
 const FREE := -1
@@ -43,7 +46,7 @@ const PANEL := Vector2(216, 236)
 const GOAL := Rect2(8, 8, 110, 39)
 
 enum Device { TOUCH, KEYS, PAD }
-enum Menu { NONE, PACK, SETTINGS }
+enum Menu { NONE, PACK, SETTINGS, SHEET }
 enum Frame { PANEL, BUTTON, POCKET, SELECTED, CLOSE }
 
 class Pickup:
@@ -66,6 +69,9 @@ class Pickup:
 		return point.round()
 
 var settings := Settings.new()
+var encounter: Node2D
+var battle: BattleHUD
+var sheet_page := 0
 var _menu := Menu.NONE
 var _settings_row := 0
 var _pointer := FREE
@@ -90,7 +96,7 @@ var _pickups: Array[Pickup] = []
 var _frames: Array[StyleBoxTexture] = []
 
 
-func setup(gathering: Gathering, controls) -> void:
+func setup(gathering: Gathering, controls, trail) -> void:
 	# Tile the edges and center at one texel per world pixel, even on odd widths.
 	for i in Frame.size():
 		var frame := StyleBoxTexture.new()
@@ -103,6 +109,8 @@ func setup(gathering: Gathering, controls) -> void:
 	_apply_theme(maxi(0, THEMES.find(settings.palette)))
 	_field = gathering
 	_controls = controls
+	encounter = trail
+	battle = BattleHUD.new(self, trail)
 	_device = Device.TOUCH if controls.touch_device else Device.KEYS
 	gathering.notice.connect(_notify)
 	gathering.collected.connect(_collected)
@@ -180,6 +188,11 @@ func _bag_button() -> Rect2:
 	return _corner_button(get_viewport_rect().size.y - 32)
 
 
+func _portrait() -> Rect2:
+	var x := 55.0 if left_handed else get_viewport_rect().size.x - 137
+	return Rect2(x, 7, 82, 40)
+
+
 func _panel() -> Rect2:
 	return Rect2(((get_viewport_rect().size - PANEL) / 2).floor(), PANEL)
 
@@ -202,6 +215,7 @@ func toggle(menu := Menu.PACK) -> void:
 	_finish_slider()
 	_menu = Menu.NONE if open else menu
 	_settings_row = 0
+	sheet_page = 0
 	if open:
 		_back_quits = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false if open else _back_quits
@@ -221,6 +235,8 @@ func _notification(what: int) -> void:
 		_finish_slider()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and open:
 		toggle()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and encounter and encounter.active:
+		battle.back()
 	elif what == NOTIFICATION_EXIT_TREE and open:
 		get_tree().quit_on_go_back = _back_quits
 
@@ -255,6 +271,8 @@ func _tap(point: Vector2) -> bool:
 		return true
 	if _settings_button().grow(2).has_point(point):
 		toggle(Menu.SETTINGS)
+	elif _portrait().has_point(point):
+		toggle(Menu.SHEET)
 	elif _bag_button().grow(2).has_point(point):
 		toggle()
 	elif not _field.repaired and _goal_rect().has_point(point):
@@ -383,6 +401,26 @@ func handle(event: InputEvent) -> bool:
 	if settings_open:
 		_settings_input(event, key, pad, tapped)
 		return true
+	var sheet_key := key == KEY_F or pad == JOY_BUTTON_BACK
+	if _menu == Menu.SHEET:
+		if sheet_key or key == KEY_ESCAPE or pad == JOY_BUTTON_B or (tapped and _dismiss_at(event.position)):
+			toggle()
+		elif tapped:
+			for i in FighterSheet.TABS.size():
+				if FighterSheet.tab(self, i).grow(2).has_point(event.position):
+					sheet_page = i
+					queue_redraw()
+		elif key in [KEY_LEFT, KEY_RIGHT, KEY_TAB, KEY_A, KEY_D] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+			var previous := key in [KEY_LEFT, KEY_A] or pad in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER]
+			sheet_page = posmod(sheet_page + (-1 if previous else 1), FighterSheet.TABS.size())
+			queue_redraw()
+		return true
+	if not open and encounter.active:
+		battle.handle(event, key, pad, tapped)
+		return true
+	if not open and sheet_key:
+		toggle(Menu.SHEET)
+		return true
 	if tapped:
 		return _tap(event.position)
 	if not open and (key == KEY_ESCAPE or pad == JOY_BUTTON_START):
@@ -469,12 +507,16 @@ func _draw() -> void:
 	if open:
 		_draw_menu()
 		return
+	if encounter.active:
+		battle.draw()
+		return
 	if not _pickups.is_empty():
 		_draw_pickups()
 	if not _field.repaired:
 		_draw_goal()
 	_draw_corner(_settings_button(), true)
 	_draw_corner(_bag_button(), false)
+	battle.portrait(_portrait(), encounter.rules.hp, encounter.rules.MAX_HP)
 	if _seconds > 0:
 		var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 36
 		var r := Rect2(floorf((get_viewport_rect().size.x - width) / 2), 62, width, 26)
@@ -503,6 +545,13 @@ func _draw_goal() -> void:
 		x += 49
 
 
+func _fighter_icon(index: int, center: Vector2) -> void:
+	var size := Vector2(24, 24) if index == 0 else Vector2(16, 16)
+	var start := 0 if index == 0 else 24 + 16 * (index - 1)
+	draw_texture_rect_region(FIGHTER_ICONS, Rect2((center - size * 0.5).round(), size),
+		Rect2(Vector2(start, 0), size))
+
+
 func _gear(center: Vector2) -> void:
 	draw_texture_rect_region(SETTINGS_ICONS, Rect2(center - Vector2(12, 12), Vector2(24, 24)),
 		Rect2(0, 0, 24, 24))
@@ -529,6 +578,8 @@ func _draw_menu() -> void:
 	_center(Rect2(p + Vector2(184, 8), Vector2(22, 21)), "B" if _device == Device.PAD else "X")
 	if settings_open:
 		_draw_settings(p)
+	elif _menu == Menu.SHEET:
+		FighterSheet.draw(self, encounter.rules, sheet_page)
 	else:
 		_draw_pack(p)
 

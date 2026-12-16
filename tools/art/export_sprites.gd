@@ -1,4 +1,4 @@
-## Export the sample, character sheet and static PNGs without adding duplicate
+## Export the sample, animation sheets and static PNGs without adding duplicate
 ## textures to the project. Run after importing the project in Godot.
 extends SceneTree
 
@@ -67,9 +67,11 @@ func _pack() -> void:
 		for extension in [".png", ".tres"]:
 			_write("Godot/" + asset + extension, FileAccess.get_file_as_bytes("res://" + asset + extension))
 
+	for file in ["fighter.png", "boar.png"]:
+		_write("Godot/art/actors/" + file, FileAccess.get_file_as_bytes("res://art/actors/" + file))
 	for file in ["items.png", "broken_rail.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
-	for file in ["supplies.png", "settings.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
+	for file in ["supplies.png", "settings.png", "fighter.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
 		_write("Godot/art/ui/" + file, FileAccess.get_file_as_bytes("res://art/ui/" + file))
 	_pack_themes()
 	var items := preload("res://art/forage/items.png").get_image()
@@ -85,6 +87,13 @@ func _pack() -> void:
 	for i in sounds.size():
 		var sprite := settings.get_region(Rect2i(24 + 16 * i, 0, 16, 16))
 		_write("Individual/ui/volume_%s.png" % sounds[i], sprite.save_png_to_buffer())
+	var fighter := HUD.FIGHTER_ICONS.get_image()
+	var portrait := fighter.get_region(Rect2i(0, 0, 24, 24))
+	_write("Individual/ui/fighter_portrait.png", portrait.save_png_to_buffer())
+	var symbols := ["attack", "heart", "feather", "hourglass", "boot", "tracks", "d20"]
+	for i in symbols.size():
+		var symbol := fighter.get_region(Rect2i(24 + 16 * i, 0, 16, 16))
+		_write("Individual/ui/fighter_%s.png" % symbols[i], symbol.save_png_to_buffer())
 	var rows := ["icon", "field", "gathered"]
 	for y in rows.size():
 		for x in (names.size() if y == 0 else 5):

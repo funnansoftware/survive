@@ -19,11 +19,24 @@ const PICKUPS := [
 	preload("res://audio/cattail.wav"),
 ]
 const REPAIR := preload("res://audio/repair.wav")
+const CUES := {
+	"tracks": preload("res://audio/tracks.wav"),
+	"roll": preload("res://audio/roll.wav"),
+	"swing": preload("res://audio/swing.wav"),
+	"gore": preload("res://audio/gore.wav"),
+	"hit": preload("res://audio/hit.wav"),
+	"miss": preload("res://audio/miss.wav"),
+	"heal": preload("res://audio/heal.wav"),
+	"victory": preload("res://audio/victory.wav"),
+	"defeat": preload("res://audio/defeat.wav"),
+}
 const DEFAULT_LEVEL := preload("res://world/settings.gd").DEFAULT_LEVEL
 
 var _rain: AudioStreamPlayer
 var _action: AudioStreamPlayer
 var _steps: Array[AudioStreamPlayer] = []
+var _cues: Array[AudioStreamPlayer] = []
+var _next_cue := 0
 var _muted := false
 var _master := DEFAULT_LEVEL
 var _rain_level := DEFAULT_LEVEL
@@ -44,11 +57,12 @@ func _ready() -> void:
 	# A lingering splash can overlap a pickup without cutting it off.
 	_action = AudioStreamPlayer.new()
 	add_child(_action)
-	# Overlap consecutive steps so the previous splash can finish.
+	# Separate voices let a roll, a swing and an impact overlap footsteps.
 	for i in 3:
-		var voice := AudioStreamPlayer.new()
-		add_child(voice)
-		_steps.append(voice)
+		for pool in [_steps, _cues]:
+			var voice := AudioStreamPlayer.new()
+			add_child(voice)
+			pool.append(voice)
 	# Let the field load its saved levels before starting the rain loop.
 	_apply_levels.call_deferred()
 
@@ -76,10 +90,19 @@ func _apply_levels() -> void:
 	elif not _rain.playing:
 		_rain.play()
 	_effects_gain = master * _effects_level / 100.0
-	for voice: AudioStreamPlayer in _steps + [_action]:
+	for voice: AudioStreamPlayer in _steps + _cues + [_action]:
 		voice.volume_linear = _effects_gain
 		if _effects_gain == 0.0:
 			voice.stop()
+
+
+func cue(event: String) -> void:
+	if _effects_gain == 0.0 or not CUES.has(event):
+		return
+	var voice := _cues[_next_cue]
+	_next_cue = (_next_cue + 1) % _cues.size()
+	voice.stream = CUES[event]
+	voice.play()
 
 
 func step(wet: bool, soft := false) -> void:

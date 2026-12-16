@@ -13,3 +13,12 @@ Godot Engine and the libraries included in its official export templates
 carry their own licenses. See third-party/Godot-COPYRIGHT.txt, which contains
 Godot 4.7.2's LICENSE.txt and COPYRIGHT.txt from
 https://github.com/godotengine/godot/tree/4.7.2-stable.
+
+This work includes material from the System Reference Document 5.2.1
+(“SRD 5.2.1”) by Wizards of the Coast LLC, available at
+https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
+Commons Attribution 4.0 International License, available at
+https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Survive adapts the Fighter features, boar statistics and turn rules for
+a single encounter in the field.

@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://world/pack_hud.gd" id="9"]
 
 [ext_resource type="Script" path="res://world/leaf_litter.gd" id="10"]
+[ext_resource type="Script" path="res://world/encounter.gd" id="11"]
 
 [sub_resource type="CircleShape2D" id="footprint"]
 radius = 6.0
@@ -37,6 +38,9 @@ script = ExtResource("3")
 
 [node name="Scenery" type="Node2D" parent="."]
 script = ExtResource("6")
+
+[node name="Encounter" type="Node2D" parent="."]
+script = ExtResource("11")
 
 [node name="Actors" type="Node2D" parent="."]
 y_sort_enabled = true

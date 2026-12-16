@@ -40,11 +40,38 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 | Adjust volume | Tap or drag a slider | Up/down to select, left/right to adjust | D-pad |
 | Close settings | Tap × or outside the panel, or use Android Back | Esc | B or Start |
 
+## The Fighter and the west fence
+
+Tap the yellow hood beside the health bar to inspect your level 1 Fighter. **Fighter** shows your current stats, saving throws and remaining Second Wind uses. **Skills** shows all 18 skill bonuses, with trained skills highlighted. **Guide** has quick controls and the SRD credit.
+
+Walk left from the crossroads and follow the split hoofprints past the reeds. A Wisdom (Survival) check against DC 12 automatically reads the trail. On success you find cover and roll your DC 15 Dexterity (Stealth) check with Advantage if you **Sneak**. **Back away** returns to exploration. **Fight** or a failed sneak starts initiative on the same stretch of road.
+
+### Taking a turn
+
+- Tap a blue tile to move 5 feet per square. Amber mud costs 10 feet to enter. Trunks and the fence block routes. Corners cannot be cut diagonally.
+- Tap the boar or **Attack** to approach and attack if you have enough movement. A hit applies Sap. **Dodge** or **Flee** also spends your action. Leaving the boar's reach by moving normally can provoke an opportunity attack. Confirm that move a second time.
+- **Wind** uses a bonus action and one of two Second Wind uses. Heal up to 1d10 + 1 HP, then take your regular action if you still have it.
+- **End turn** lets the boar pursue you. A straight 20-foot charge can knock you prone. You automatically spend half your speed getting up on your turn. At 6 HP or fewer, the boar gains Advantage on attacks. The roll display shows the chosen d20, modifier, total and result. “adv” and “dis” mark Advantage and Disadvantage.
+- Choose **Try again** at the outcome screen for a fresh encounter. **Continue** clears the trail after a win or a successful sneak. On defeat, it restores you at the crossroads with your pack. Restarting resets the field.
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Character sheet | F | Back / Select |
+| Switch tabs or highlight a choice | Left / Right | D-pad left / right |
+| Enter movement grid, move cursor | Up, then arrows | D-pad up, then D-pad |
+| Confirm or move | E or Enter | A |
+| Return to action bar | Esc | B |
+| Attack | Q | X |
+| Second Wind | H | Y |
+| End turn | Space | Right shoulder |
+
+Number keys also select buttons from left to right. The encounter uses a subset of [SRD 5.2.1](third-party/SRD-5.2.1.txt). The trail checks, automatic approach and standing, retreat, retries and recovery are game-specific decisions. The deterministic dice, grid and turn logic in `rules/` can run without a scene. The field schedules animations and maps terrain to the board.
+
 ## Reusable field art
 
 Open [the editable example](examples/field_sample.tscn) in Godot and press F6. The [field art guide](examples/README.md) covers the traveller's twelve animations, gatherable items, paintable scenery and terrain connections. The player and reflection share the same SpriteFrames resource. The original field keeps its full-resolution background and interaction masks.
 
-To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, one animated character sheet and reusable scenery and terrain tiles, run these commands from the project root.
+To create `dist/Survive-Field-Kit.zip` with a standalone Godot sample, traveller, Fighter and boar sheets, and reusable scenery and terrain tiles, run these commands from the project root.
 
 ```sh
 godot --headless --path . --import
@@ -55,12 +82,15 @@ The checked-in sheets are ready to use. To rebuild one, run its generator below 
 
 ```sh
 godot --headless --path . --script tools/art/traveller.gd
+godot --headless --path . --script tools/art/fighter.gd
+godot --headless --path . --script tools/art/boar.gd
 godot --headless --path . --script tools/art/props.gd
 godot --headless --path . --script tools/art/frames.gd
 godot --headless --path . --script tools/art/vines.gd
 godot --headless --path . --script tools/art/settings_icons.gd
 python3 tools/art/forage.py
 python3 tools/art/terrain.py
+python3 tools/art/encounter_audio.py
 ```
 
 ## Build and test

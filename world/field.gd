@@ -15,6 +15,7 @@ const FOOTFALL := Hero.STRIDE / 2.0
 @onready var gathering := $Gathering
 @onready var hud := $Interface/Pack
 @onready var tracks := $Tracks
+@onready var encounter := $Encounter
 var hero := Hero.new()
 var reflection := Hero.new()
 var distance := 0.0
@@ -39,8 +40,9 @@ func _ready() -> void:
 	hud.settings.levels_changed.connect($Audio.set_levels)
 	controls.interact_requested.connect(gathering.interact)
 	gathering.setup($Actors, $Scenery, $Audio, size)
-	hud.setup(gathering, controls)
+	hud.setup(gathering, controls, encounter)
 	rain.setup(WATER)
+	encounter.setup(self, mirror)
 	follow_position = player.position + FOCUS
 	camera.limit_right = int(size.x)
 	camera.limit_bottom = int(size.y)
@@ -72,7 +74,8 @@ func _follow(delta: float) -> void:
 	var zoom_factor := maxf(1.0, maxf(view.x / size.x, view.y / size.y))
 	camera.zoom = Vector2.ONE * zoom_factor
 	var half := (view / (2.0 * zoom_factor)).ceil().min(size * 0.5)
-	var goal := (player.position + FOCUS).clamp(half, size - half)
+	var target: Vector2 = encounter.focus() if encounter.active else player.position + FOCUS
+	var goal := target.clamp(half, size - half)
 	follow_position = follow_position.lerp(goal, 1.0 - exp(-FOLLOW_RATE * delta))
 	follow_position = follow_position.clamp(half, size - half)
 	camera.position = follow_position.round()
@@ -82,12 +85,14 @@ func _physics_process(delta: float) -> void:
 	if closing:
 		return
 	var before := player.position
-	player.velocity = Vector2.ZERO if gathering.busy or hud.open else controls.movement() * WALK_SPEED
+	player.velocity = Vector2.ZERO if gathering.busy or hud.open or encounter.active else controls.movement() * WALK_SPEED
 	if not player.velocity.is_zero_approx():
 		player.move_and_slide()
 	player.position = player.position.clamp(Vector2(16, 36), size - Vector2(16, 9))
+	encounter.advance(delta)
 	_update_pose(before, delta)
-	gathering.advance(delta, hero, reflection)
+	if not encounter.active:
+		gathering.advance(delta, hero, reflection)
 	_follow(delta)
 	var view := get_viewport_rect().size / camera.zoom
 	rain.advance(delta, Rect2(camera.position - view * 0.5, view))
@@ -100,7 +105,7 @@ func _update_pose(before: Vector2, delta: float) -> void:
 	elapsed += delta
 	var direction := traveled.normalized() if traveled.length() > 0.01 else Vector2.ZERO
 	reflection.position = player.position
-	if not gathering.busy:
+	if not gathering.busy and not encounter.posing():
 		hero.pose(direction, distance, elapsed)
 		reflection.pose(direction, distance, elapsed)
 	# Use the individual boot for shoreline contacts. Entering clear water also

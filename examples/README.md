@@ -2,7 +2,7 @@
 
 Open `Godot/project.godot` from the field kit in Godot 4.7.2 and run it with F5. In the Survive repository, open `examples/field_sample.tscn` and use F6. The sample is an editable map with a breathing, blinking traveller. It has no dependency on the game's scripts.
 
-The traveller's animations share a single sheet, `Godot/art/actors/traveller.png`. The kit also includes atlases under `Godot/art` and separate PNGs for static items, props and terrain in `Individual`. To use the editor resources in another project, copy the subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
+The traveller, Fighter and boar each have a single animation sheet in `Godot/art/actors`. The kit also includes atlases under `Godot/art` and separate PNGs for static items, icons, props and terrain in `Individual`. To use the editor resources in another project, copy the subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
 
 ## Traveller
 
@@ -11,6 +11,19 @@ Assign `art/actors/traveller.tres` to an AnimatedSprite2D. Keep it centered and 
 The sheet uses 40 × 36 cells. From top to bottom the rows face front, right, back and left. Each row contains four idle poses, eight walking frames and eleven gathering frames. SpriteFrames repeats idle poses to time the breaths and blink.
 
 Play `gather_front`, `gather_right`, `gather_back` or `gather_left` once to crouch, pick up an item and stand. The clip lasts 0.55 seconds at 20 fps. The hand closes on frame 6 (counting from zero), about 55% of the way through.
+
+## Fighter and wild boar
+
+To preview either sheet in a centered Sprite2D, set **Hframes**, **Vframes** and **Offset** as shown. The offsets keep the character's feet on the same ground line as the traveller's boots.
+
+| Texture | Cell size | Hframes | Vframes | Offset |
+| --- | --- | --- | --- | --- |
+| `art/actors/fighter.png` | 72 × 64 | 33 | 4 | (0, −12) |
+| `art/actors/boar.png` | 48 × 32 | 8 | 5 | (0, −16) |
+
+The Fighter faces front, right, back and left in the same row order as the traveller. Counting from zero, columns 0–3 show guard, 4–13 attack, 14–18 hurt, 19–26 heal and 27–32 down. The foot anchor is (36, 44) within each cell.
+
+The boar faces right. Enable **Flip H** to face left. From top to bottom the rows show idle, walk, attack, hurt and down. Each row contains eight frames. One walk cycle covers 24 pixels. The foot anchor is (24, 32).
 
 ## Field supplies
 
@@ -21,6 +34,8 @@ The cells in `art/forage/items.png` are 24 × 24 pixels. From left to right the 
 Use `art/ui/supplies.png` for the small icons. The seven 16 × 16 cells follow the same order as the pack icons. Each has its own outline and shading at this size. Draw both sets at native size on whole pixels.
 
 The top row of `art/ui/settings.png` starts with a 24 × 24 gear followed by three 16 × 16 icons for master volume, rain and sound effects. Each icon is also available in `Individual/ui`.
+
+The 24 × 24 portrait in `art/ui/fighter.png` starts at (0, 0). Starting at (24, 0), seven 16 × 16 cells show the attack, heart, feather, hourglass, boot, tracks and d20 icons. The individual files in `Individual/ui` share the `fighter_` prefix.
 
 The five rows of `art/ui/frames.png` and `art/ui/vines.png` are Briar, Dusk, Ember, Birch and Field. Choose a matching row from each sheet. The five 32 × 32 frame tiles in each row are the panel, button, pocket, selected pocket and close button. Use each as a nine-patch with 6-pixel margins and **Tile** on both axes. Keep `field.fnt` and `field.png` together and draw the font at size 11. Use dark panel text for Birch and light text on all buttons and pockets.
 

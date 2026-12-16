@@ -17,6 +17,9 @@ func check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
+	preload("res://tests/fighter_rules.gd").run(check)
+	preload("res://tests/battle_grid.gd").run(check)
+	preload("res://tests/duel.gd").run(check)
 	var field = load("res://world/field.tscn").instantiate()
 	root.add_child(field)
 	await physics_frame
@@ -84,6 +87,7 @@ func _run() -> void:
 	_test_stacks()
 	await _test_gathering(field)
 	_test_palettes(field)
+	await preload("res://tests/encounter.gd").run(self, field, check)
 	field.queue_free()
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
