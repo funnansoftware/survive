@@ -42,6 +42,12 @@ var cursor := NO_CELL
 var selected := -1
 var hint := ""
 var log_line := ""
+var show_result: bool:
+	get:
+		# A quick miss or heal can finish before the floating number fades.
+		if not locked and cursor == NO_CELL and selected < 0:
+			return float_age < 0.92
+		return _motion in ["initiative", "strike", "impact", "recover", "damage", "heal"]
 var float_text := ""
 var float_age := 1.0
 var float_origin := Vector2.ZERO
@@ -102,7 +108,9 @@ func cell_at(world: Vector2) -> Vector2i:
 
 
 func focus() -> Vector2:
-	return point(Grid.SIZE / 2) + Vector2(0, -3)
+	# On the 270px field, the top row needs room for the Fighter's hood
+	# below the enemy bar. Leave the last row just clear of the buttons.
+	return point(Grid.SIZE / 2) + Vector2(0, -9)
 
 
 func field_lookahead(half_width: float) -> float:
@@ -365,9 +373,9 @@ func _ready_player() -> void:
 	if duel.stood:
 		hint = "Stood up for 15 ft. Your turn."
 	elif duel.adjacent():
-		hint = "Within reach. Moving away risks a hit."
+		hint = "Moving away risks a hit."
 	else:
-		hint = "Tap a tile to move or the boar to attack."
+		hint = "Tap a tile or attack the boar."
 
 
 func can_use(index: int) -> bool:
@@ -390,7 +398,7 @@ func act(index: int) -> void:
 		if index == Action.WIND:
 			hint = "At full health" if rules.hp == rules.MAX_HP else "Second Wind unavailable"
 		else:
-			hint = "Action spent. Move, use Wind or end turn."
+			hint = "Action spent. Move or end turn."
 		return
 	selected = -1
 	cursor = NO_CELL
@@ -400,7 +408,7 @@ func act(index: int) -> void:
 			if not duel.adjacent():
 				var path := duel.approach()
 				if path.is_empty() or not duel.grid.adjacent(path[-1], duel.boar):
-					hint = "Out of reach. Move closer or end turn."
+					hint = "Out of reach. Move closer."
 					return
 				await _walk(path)
 			await _attack()
@@ -410,7 +418,7 @@ func act(index: int) -> void:
 		Action.DODGE:
 			duel.dodge()
 			log_line = "Dodge    Harder to hit until your turn"
-			hint = "Dodging. Move, use Wind or end turn."
+			hint = "Dodging. Move or end turn."
 		Action.WIND:
 			fighter_dice.begin(10)
 			_audio.cue("roll")
@@ -450,7 +458,7 @@ func move_to(cell: Vector2i) -> void:
 		if rules.reaction and _warning != cell and duel.grid.adjacent(previous, duel.boar) and not duel.grid.adjacent(step, duel.boar):
 			_warning = cell
 			cursor = cell
-			hint = "Risk a free hit? Confirm again to move."
+			hint = "Risk a free hit? Confirm move."
 			return
 		previous = step
 	_warning = NO_CELL
@@ -459,7 +467,10 @@ func move_to(cell: Vector2i) -> void:
 	await _walk(path)
 	if active:
 		reach = duel.reachable()
-		hint = "In reach. Attack or dodge." if duel.action and duel.adjacent() else "%d ft left to move" % duel.feet
+		if duel.action:
+			hint = "In reach. Attack or dodge." if duel.adjacent() else "Move or choose an action."
+		else:
+			hint = "Move or end turn."
 
 
 func _walk(path: Array[Vector2i]) -> void:

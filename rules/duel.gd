@@ -5,13 +5,19 @@ extends RefCounted
 const Fighter := preload("res://rules/fighter.gd")
 const BattleGrid := preload("res://rules/battle_grid.gd")
 
+enum Actor { FIGHTER, BOAR }
+const ROSTER: Array[Actor] = [Actor.FIGHTER, Actor.BOAR]
+
 var rules: Fighter
 var grid: BattleGrid
 var player: Vector2i
 var boar: Vector2i
 var initiative: Dictionary
 var round_number := 1
-var player_turn: bool
+var turn_order := ROSTER.duplicate()
+var turn_index := 0
+var player_turn: bool:
+	get: return turn_order[turn_index] == Actor.FIGHTER
 var action: bool
 var bonus: bool
 var feet: int
@@ -25,7 +31,8 @@ func _init(fighter: Fighter, board: BattleGrid, pc_cell: Vector2i, boar_cell: Ve
 	player = pc_cell
 	boar = boar_cell
 	initiative = rules.initiative()
-	player_turn = initiative.first
+	if not initiative.first:
+		turn_order.reverse()
 	_begin_turn()
 
 
@@ -53,8 +60,8 @@ func end_turn() -> void:
 	# An unused Sap expires at the end of the fighter's next turn.
 	if player_turn and not _applied_sap:
 		rules.sapped = false
-	player_turn = not player_turn
-	if player_turn == initiative.first:
+	turn_index = (turn_index + 1) % turn_order.size()
+	if turn_index == 0:
 		round_number += 1
 	_begin_turn()
 

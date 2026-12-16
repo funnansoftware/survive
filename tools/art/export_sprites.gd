@@ -3,6 +3,7 @@
 extends SceneTree
 
 const HUD := preload("res://world/pack_hud.gd")
+const Initiative := preload("res://world/initiative_hud.gd")
 const Art := preload("res://actors/hero_art.gd")
 const DEST := "res://dist/Survive-Field-Kit.zip"
 const PREVIEW := """config_version=5
@@ -73,7 +74,7 @@ func _pack() -> void:
 	_write("Godot/art/actors/stealth.png", Art.new().bake_stealth().save_png_to_buffer())
 	for file in ["items.png", "broken_rail.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
-	for file in ["supplies.png", "settings.png", "fighter.png", "dice.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
+	for file in ["supplies.png", "settings.png", "fighter.png", "initiative.png", "dice.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
 		_write("Godot/art/ui/" + file, FileAccess.get_file_as_bytes("res://art/ui/" + file))
 	_pack_themes()
 	var items := preload("res://art/forage/items.png").get_image()
@@ -97,6 +98,15 @@ func _pack() -> void:
 	var fighter := HUD.FIGHTER_ICONS.get_image()
 	var portrait := fighter.get_region(Rect2i(0, 0, 24, 24))
 	_write("Individual/ui/fighter_portrait.png", portrait.save_png_to_buffer())
+	var initiative := Initiative.SHEET.get_image()
+	var order_icons := {
+		"boar_portrait": Initiative.BOAR, "boar_small": Initiative.SMALL_BOAR,
+		"fighter_small": Initiative.SMALL_FIGHTER, "turn_arrow": Initiative.ARROW,
+		"health_finial": Initiative.FINIAL,
+	}
+	for key in order_icons:
+		var symbol := initiative.get_region(Rect2i(order_icons[key]))
+		_write("Individual/ui/%s.png" % key, symbol.save_png_to_buffer())
 	var symbols := ["attack", "heart", "feather", "hourglass", "boot", "tracks", "d20"]
 	for i in symbols.size():
 		var symbol := fighter.get_region(Rect2i(24 + 16 * i, 0, 16, 16))

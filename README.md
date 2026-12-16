@@ -58,6 +58,10 @@ Dice tumble above the character making the roll. Each face shows the natural rol
 
 ### Taking a turn
 
+Read the portraits at the top from left to right for initiative order. Once the dice land, each portrait keeps its place for the fight. The larger portrait with the gold arrow shows whose turn it is. Reactions leave the arrow in place. The boar's name and health appear below the portraits. Tap either Fighter portrait on your turn to open the sheet.
+
+The action bar shows the round, remaining movement and a hint. During a roll, the result takes the place of that text.
+
 - Tap a blue tile to move 5 feet per square. Amber mud costs 10 feet to enter. Trunks and the fence block routes. Corners cannot be cut diagonally.
 - Tap the boar or **Attack** to approach and attack if you have enough movement. A hit applies Sap. **Dodge** or **Flee** also spends your action. Leaving the boar's reach by moving normally can provoke an opportunity attack. Confirm that move a second time.
 - **Wind** uses a bonus action and one of two Second Wind uses. Heal up to 1d10 + 1 HP, then take your regular action if you still have it.
@@ -93,6 +97,7 @@ The checked-in sheets are ready to use. To rebuild one, run its generator below 
 ```sh
 godot --headless --path . --script tools/art/traveller.gd
 godot --headless --path . --script tools/art/fighter.gd
+godot --headless --path . --script tools/art/initiative.gd
 godot --headless --path . --script tools/art/boar.gd
 godot --headless --path . --script tools/art/props.gd
 godot --headless --path . --script tools/art/frames.gd

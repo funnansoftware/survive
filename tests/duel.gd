@@ -9,6 +9,11 @@ static func run(check: Callable) -> void:
 	var grid := Grid.new()
 	var start := Vector2i(1, 2)
 	var end := Vector2i(6, 2)
+	var fighter_first := [Duel.Actor.FIGHTER, Duel.Actor.BOAR]
+	var boar_first := [Duel.Actor.BOAR, Duel.Actor.FIGHTER]
+	var tie := Duel.new(Rolls.new([7, 9]), grid, start, end)
+	check.call(tie.turn_order == fighter_first and tie.turn_index == 0 and tie.player_turn,
+		"On equal initiative totals the Fighter takes the first slot.")
 	var duel := Duel.new(Rolls.new([14, 10, 12, 1, 19, 3]), grid, start, end)
 	check.call(duel.player_turn and duel.round_number == 1 and duel.feet == 30
 		and duel.action and duel.bonus, "A fighter who wins initiative opens the first round.")
@@ -36,11 +41,16 @@ static func run(check: Callable) -> void:
 	check.call(not duel.player_turn and duel.round_number == 1 and duel.rules.reaction
 		and duel.feet == 40 and not duel.dodge() and duel.wind() == 0,
 		"The boar regains its reaction and has no fighter abilities.")
+	check.call(duel.turn_order == fighter_first and duel.turn_index == 1,
+		"Turn changes advance the marker without rearranging the row.")
 	duel.end_turn()
 	check.call(duel.round_number == 2 and duel.feet == 30, "Round two starts with the winner.")
 
 	grid.difficult.clear()
 	var rush := Duel.new(Rolls.new([1, 17, 13, 1, 2, 2, 16, 6]), grid, start, end)
+	check.call(rush.turn_order == boar_first and rush.turn_index == 0 and not rush.player_turn
+		and duel.turn_order == fighter_first and Duel.ROSTER == fighter_first,
+		"Winning initiative puts the boar first only for that encounter.")
 	var steps := rush.approach()
 	for cell in steps:
 		rush.step(cell)
@@ -52,6 +62,8 @@ static func run(check: Callable) -> void:
 	check.call(rush.dodge() and rush.wind() == 3 and rush.wind() == 0 and rush.rules.hp == 11,
 		"Second Wind uses a separate bonus action.")
 	rush.end_turn()
+	check.call(rush.turn_index == 0 and rush.turn_order == boar_first,
+		"The marker wraps to the boar at the start of round two.")
 	check.call(rush.round_number == 2 and rush.attack().edge == -1, "Dodge lasts through the boar turn.")
 	rush.end_turn()
 	check.call(not rush.rules.dodging and not rush.stood and rush.feet == 30 and rush.bonus,

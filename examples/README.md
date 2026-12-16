@@ -41,6 +41,8 @@ The two 24 × 24 cells in `art/ui/sneak.png` show an open eye for normal movemen
 
 The 24 × 24 portrait in `art/ui/fighter.png` starts at (0, 0). Starting at (24, 0), seven 16 × 16 cells show the attack, heart, feather, hourglass, boot, tracks and d20 icons. The individual files in `Individual/ui` share the `fighter_` prefix.
 
+The initiative row uses the large Fighter portrait above and `art/ui/initiative.png`. This second sheet holds the large boar at (0, 0), then the 18 × 18 boar and Fighter at (24, 0) and (42, 0). The 12 × 8 turn arrow starts at (60, 0) and the matching health bar ornament at (60, 8). Flip the ornament horizontally for the right end of the bar.
+
 Use `art/ui/dice.png` for overhead rolls. The d20, d10, d8 and d6 each occupy one row of twelve 26 × 26 cells. Play columns 0–10 for 0.4 seconds, then hold column 11 and draw the natural result in the center with `field.fnt`.
 
 The five rows of `art/ui/frames.png` and `art/ui/vines.png` are Briar, Dusk, Ember, Birch and Field. Choose a matching row from each sheet. The five 32 × 32 frame tiles in each row are the panel, button, pocket, selected pocket and close button. Use each as a nine-patch with 6-pixel margins and **Tile** on both axes. Keep `field.fnt` and `field.png` together and draw the font at size 11. Use dark panel text for Birch and light text on all buttons and pockets.

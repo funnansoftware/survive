@@ -1,5 +1,6 @@
 extends RefCounted
 ## Exercise the live field, including the turn animations and the return to exploration.
+const Initiative := preload("res://world/initiative_hud.gd")
 const Dice := preload("res://world/roll_display.gd")
 const Encounter := preload("res://world/encounter.gd")
 const Sheet := preload("res://world/fighter_sheet.gd")
@@ -60,6 +61,22 @@ static func _test_dice(check: Callable) -> void:
 			"All four critical charge dice fit a narrow screen below the status panel.")
 
 
+static func _test_initiative(check: Callable) -> void:
+	check.call(Initiative.SHEET.get_size() == Vector2(72, 24), "Native initiative art and arrow.")
+	check.call(Initiative.health_width(0, 13) == 0 and Initiative.health_width(13, 13) == Initiative.BAR_WIDTH
+		and Initiative.health_width(7, 13) == 52, "The enemy bar tracks remaining HP.")
+	for width in [270, 480, 641]:
+		var left := Initiative.slot(width, 0, 2, true)
+		var right := Initiative.slot(width, 1, 2, false)
+		var later := Initiative.slot(width, 1, 2, true)
+		check.call(left.size.x > right.size.x and right.get_center() == later.get_center()
+			and not left.intersects(later) and left.position == left.position.floor(),
+			"Enlarge the active portrait in its slot without crowding its neighbor.")
+		check.call(absf(left.get_center().x + right.get_center().x - width) <= 1
+			and left.end.y + Initiative.ARROW.size.y < Initiative.CLEARANCE,
+			"Center the order on both phone orientations with room for the arrow and HP.")
+
+
 static func _test_layout(check: Callable) -> void:
 	check.call(Portraits.WELL_HEIGHT == 38, "Damage covers the full portrait interior.")
 	for sample in [[12, 12, 0], [11, 12, 3], [6, 12, 19], [1, 12, 35], [0, 12, 38],
@@ -76,7 +93,7 @@ static func _test_layout(check: Callable) -> void:
 				for other in previous:
 					check.call(not card.intersects(other), "Party portraits must not overlap.")
 				if active:
-					var board := Rect2(view / 2 - Vector2(117, 62), Vector2(234, 130))
+					var board := Rect2(view / 2 - Vector2(117, 56), Vector2(234, 130))
 					check.call(not card.intersects(board), "Portraits cannot intercept movement tiles.")
 				previous.append(card)
 	var first := Portraits.slot(Vector2(270, 480), 0, 4, false)
@@ -121,6 +138,7 @@ static func run(tree, field, check: Callable) -> void:
 	var hud = field.hud
 	var back_quits: bool = tree.quit_on_go_back
 	_test_dice(check)
+	_test_initiative(check)
 	_test_layout(check)
 	_test_party(field, check)
 	_tap(field, hud._portrait().get_center())
@@ -232,7 +250,7 @@ static func _test_turn(field, check: Callable) -> void:
 		if encounter.boar_dice.rolling:
 			break
 		encounter.advance(0.2)
-	check.call(encounter.fighter_dice.rolling and encounter.boar_dice.rolling
+	check.call(encounter.preparing and encounter.fighter_dice.rolling and encounter.boar_dice.rolling
 		and encounter.fighter_dice.faces == PackedInt32Array([18])
 		and encounter.boar_dice.faces == PackedInt32Array([6]) and encounter.rules.rolls[0] == 12,
 		"Both initiative dice roll simultaneously and leave the next attack untouched.")
@@ -245,6 +263,16 @@ static func _test_turn(field, check: Callable) -> void:
 	if duel == null:
 		return
 	var feet: int = duel.feet
+	var width: float = field.get_viewport_rect().size.x
+	var first := Initiative.slot(width, 0, 2, true)
+	var second := Initiative.slot(width, 1, 2, false)
+	var hint: String = encounter.hint
+	_tap(field, second.get_center())
+	check.call(not hud.open and encounter.hint == hint and duel.action and not encounter.locked,
+		"Tapping the boar portrait does not attack or select a tile.")
+	_tap(field, first.get_center())
+	check.call(hud.open and hud.sheet_member == 0, "The Fighter's initiative portrait opens the sheet.")
+	_pad(field, JOY_BUTTON_B)
 	_tap(field, hud._portrait().get_center())
 	check.call(hud.open and hud.sheet_member == 0, "The portrait opens the fighter sheet during a turn.")
 	_pad(field, JOY_BUTTON_B)
@@ -278,7 +306,8 @@ static func _test_turn(field, check: Callable) -> void:
 		if encounter.boar_dice.visible and not encounter.boar_dice.rolling:
 			break
 		encounter.advance(0.2)
-	check.call(encounter.boar_dice.faces == PackedInt32Array([15, 16]) and encounter.boar_dice.kept == 0,
+	check.call(duel.turn_index == 1 and not duel.player_turn
+		and encounter.boar_dice.faces == PackedInt32Array([15, 16]) and encounter.boar_dice.kept == 0,
 		"The sapped boar rolls two d20s and keeps the lower number.")
 	_finish(encounter, check)
 	check.call(encounter.boar_dice.sides == 6 and encounter.boar_dice.faces == PackedInt32Array([3]),
@@ -295,6 +324,8 @@ static func _test_turn(field, check: Callable) -> void:
 	check.call(encounter.rules.reaction and not encounter.locked and encounter.cursor == away,
 		"Warn before leaving melee reach.")
 	encounter.move_to(away)
+	check.call(encounter.boar_dice.rolling and duel.turn_index == 0 and duel.player_turn,
+		"A boar reaction does not steal the active marker from the Fighter.")
 	_finish(encounter, check)
 	check.call(not encounter.rules.reaction and duel.player == away,
 		"The confirmed move resolves exactly one opportunity attack.")
@@ -322,6 +353,11 @@ static func _test_pursuit(tree, field, check: Callable) -> void:
 	check.call(encounter.duel != null and not encounter.duel.initiative.first
 		and encounter.duel.player_turn and encounter.duel.adjacent() and encounter.rules.rolls.is_empty(),
 		"An exposed fighter enters combat directly and the boar takes its opening turn.")
+	check.call(encounter.duel.turn_index == 1, "The Fighter acts second when the boar wins.")
+	var slot := Initiative.slot(field.get_viewport_rect().size.x, 1, 2, true)
+	_tap(field, slot.get_center())
+	check.call(field.hud.open and field.hud.sheet_member == 0, "Sheet taps follow the Fighter into slot two.")
+	_pad(field, JOY_BUTTON_B)
 	var pursued: Vector2 = encounter._animal.position
 	encounter.act(Encounter.Action.FLEE)
 	encounter.advance(0.2)

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Input and painting share a single virtual pixel layout in both orientations.
 const Encounter := preload("res://world/encounter.gd")
-const Boar := preload("res://art/actors/boar.png")
+const Initiative := preload("res://world/initiative_hud.gd")
 const ACTIONS := ["Attack", "Dodge", "Wind", "End turn", "Flee"]
 const ICONS := [1, 3, 2, 4, 5]
 var hud: Node2D
@@ -17,7 +17,7 @@ func _area() -> Rect2:
 	var view := hud.get_viewport_rect().size
 	var width := minf(view.x - 14, 304)
 	var height := 58
-	return Rect2(floorf((view.x - width) / 2), view.y - height - 5, width, height)
+	return Rect2(floorf((view.x - width) / 2), view.y - height - 2, width, height)
 
 
 func button(index: int) -> Rect2:
@@ -52,7 +52,13 @@ func handle(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
 			if button(i).grow(1).has_point(event.position):
 				encounter.act(i)
 				return
-		if not _area().has_point(event.position) and event.position.y > 58:
+		var duel := encounter.duel
+		var index := duel.turn_order.find(Encounter.Duel.Actor.FIGHTER)
+		var slot := Initiative.slot(hud.get_viewport_rect().size.x, index, duel.turn_order.size(), duel.player_turn)
+		if slot.has_point(event.position):
+			hud.toggle(hud.Menu.SHEET, 0)
+			return
+		if not _area().has_point(event.position) and event.position.y > Initiative.CLEARANCE:
 			var point: Vector2 = encounter.get_global_transform_with_canvas().affine_inverse() * event.position
 			var cell := encounter.cell_at(point)
 			# The upper part of the boar extends beyond its ground tile.
@@ -106,61 +112,43 @@ func handle(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
 		encounter.selected = posmod(_focused() + inc, ACTIONS.size())
 
 
-func _bar(origin: Vector2, width: int, value: int, maximum: int) -> void:
-	var fill := roundi((width - 2.0) * value / maximum)
-	hud.draw_rect(Rect2(origin, Vector2(width, 7)), hud.INK)
-	hud.draw_rect(Rect2(origin + Vector2.ONE, Vector2(width - 2, 5)), Color("562637"))
-	if fill > 0:
-		hud.draw_rect(Rect2(origin + Vector2.ONE, Vector2(fill, 5)), Color("ba3740"))
-		hud.draw_rect(Rect2(origin + Vector2.ONE, Vector2(fill, 2)), Color("ff8265"))
-
-
 func _middle(rect: Rect2, text: String, color: Color) -> void:
 	var size: Vector2 = hud.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 	hud._panel_text(rect.get_center() - size * 0.5, text, color)
 
 
-func _health(top: Rect2) -> void:
-	var rules := encounter.rules
+func _status(area: Rect2) -> void:
+	var row := Rect2(area.position + Vector2(8, 2), Vector2(area.size.x - 16, 14))
 	var duel := encounter.duel
-	var p := top.position
-	var right := Vector2(top.end.x - 86, p.y)
-	hud._fighter_icon(4, p + Vector2(17, 17))
-	hud._panel_text(p + Vector2(31, 5), "Round %d" % duel.round_number, hud._colors.heading)
-	if not encounter.preparing:
-		hud._panel_text(p + Vector2(31, 17), "%d ft left" % duel.feet, hud._colors.body)
-	hud.draw_texture_rect_region(Boar, Rect2(right + Vector2(46, 1), Vector2(-38, 30)), Rect2(5, 2, 38, 30))
-	hud._panel_text(right + Vector2(1, 6), "HP %d/%d" % [rules.boar_hp, rules.BOAR_HP], hud._colors.body)
-	_bar(right + Vector2(1, 20), 46, rules.boar_hp, rules.BOAR_HP)
-	var status := "Your turn" if duel.player_turn else "Boar's turn"
-	var detail := "Action ready" if duel.action else "Action spent"
-	if encounter.preparing:
-		status = "Initiative"
-		detail = "Rolling" if encounter.boar_dice.rolling else "Pending"
-	var middle := Rect2(p + Vector2(85, 4), Vector2(top.size.x - 170, 12))
-	_middle(middle, status, hud._colors.heading)
-	middle.position.y += 12
-	_middle(middle, detail, hud._colors.muted)
+	# Keep results with the action buttons, leaving the field above the grid open.
+	if encounter.preparing or encounter.show_result:
+		var line := encounter.log_line
+		if encounter.preparing and encounter.fighter_dice.rolling and not encounter.boar_dice.rolling:
+			line = "Stealth    DC %d" % Encounter.STEALTH_DC
+		_middle(row, line, hud._colors.body)
+		return
+	var hint := encounter.hint
+	if encounter.cursor != Encounter.NO_CELL and encounter.reach.has(encounter.cursor) and encounter.cursor != encounter._warning:
+		hint = "Move %d ft   •   Confirm to move" % encounter.reach[encounter.cursor]
+	var budget := "Round %d   •   %d ft" % [duel.round_number, duel.feet]
+	var size: float = hud.FONT.get_string_size(budget, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var hint_size: float = hud.FONT.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	if size + 12 + hint_size > row.size.x:
+		budget = "R%d  •  %d ft" % [duel.round_number, duel.feet]
+		size = hud.FONT.get_string_size(budget, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	if size + 12 + hint_size <= row.size.x:
+		_middle(Rect2(row.position, Vector2(size, row.size.y)), budget, hud._colors.heading)
+		hud.draw_rect(Rect2(row.position + Vector2(size + 6, 3), Vector2(1, 8)), hud._colors.line)
+		row.position.x += size + 12
+		row.size.x -= size + 12
+	_middle(row, hint, hud._colors.body)
 
 
 func draw() -> void:
+	Initiative.draw(hud, encounter.duel, encounter.preparing)
 	var area := _area()
-	var top := Rect2(area.position.x, 4, area.size.x, 52)
-	hud._box(top)
-	_health(top)
-	hud.draw_rect(Rect2(top.position + Vector2(10, 31), Vector2(top.size.x - 20, 1)), hud._colors.line)
-	hud._fighter_icon(7, top.position + Vector2(17, 41))
-	var line := encounter.log_line
-	var hint := encounter.hint
-	if encounter.preparing and encounter.fighter_dice.rolling and not encounter.boar_dice.rolling:
-		line = "Stealth    DC %d" % Encounter.STEALTH_DC
-		hint = "Stealth check"
-	_middle(Rect2(top.position + Vector2(21, 32), Vector2(top.size.x - 30, 17)), line, hud._colors.body)
 	hud._box(area)
-	if encounter.cursor != Encounter.NO_CELL and encounter.reach.has(encounter.cursor) and encounter.cursor != encounter._warning:
-		hint = "Move %d ft   •   Confirm to move" % encounter.reach[encounter.cursor]
-	var row := Rect2(area.position + Vector2(0, 2), Vector2(area.size.x, 14))
-	_middle(row, hint, hud._colors.body)
+	_status(area)
 	for i in ACTIONS.size():
 		var r := button(i)
 		var enabled := encounter.can_use(i)
@@ -184,7 +172,7 @@ func _dice_rect(pc: bool, view: Vector2) -> Rect2:
 	var other := encounter._animal if pc else encounter._player
 	var feet := actor.get_global_transform_with_canvas().origin
 	var height := 36 if pc and not encounter.sneaking else 31
-	var top := 58 if encounter.active else 72
+	var top := Initiative.CLEARANCE if encounter.active else 72
 	var box := dice.bounds(feet, height, view, top)
 	# At the top row, or with the two actors in a column, there may be
 	# another head or the status bar directly above the roller.
