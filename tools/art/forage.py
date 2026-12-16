@@ -199,23 +199,26 @@ def reeds(inventory=False, picked=False):
 
 
 def backpack():
+    """Fill the same 24px footprint as the gear, including the ink outline."""
     art = tile()
     pen = ImageDraw.Draw(art)
     a, b, c, d, e, f = BARK
-    pen.rounded_rectangle((8,2,15,7), radius=2, outline=a, width=2)
-    pen.line((9,2,14,2), fill=d)
-    for x in [2,17]:
-        pen.rounded_rectangle((x,11,x+4,19), radius=1, fill=b)
-        pen.line((x,12,x+4,12), fill=d)
+    pen.rounded_rectangle((7,1,16,7), radius=2, outline=a, width=2)
+    pen.line((8,1,15,1), fill=e)
+    pen.line((8,2,15,2), fill=c)
+    for x in [1,18]:
+        pen.rounded_rectangle((x,11,x+4,20), radius=1, fill=b)
+        pen.line((x,12,x+4,12), fill=e)
         pen.line((x,14,x+4,14), fill=a)
-    pen.rounded_rectangle((4,5,19,21), radius=3, fill=a)
-    pen.rounded_rectangle((5,6,18,19), radius=2, fill=b)
-    pen.rectangle((6,11,16,18), fill=c)
-    pen.rounded_rectangle((4,5,19,13), radius=3, fill=a)
-    pen.rounded_rectangle((4,5,18,11), radius=3, fill=c)
-    pen.line([(4,9),(5,6),(8,5),(15,5),(17,6)], fill=e)
-    pen.line([(5,9),(6,7),(14,7)], fill=d)
-    pen.line((6,11,16,11), fill=d)
+        pen.line((x+1,15,x+1,18), fill=c)
+    pen.rounded_rectangle((3,5,20,22), radius=3, fill=a)
+    pen.rounded_rectangle((4,6,19,20), radius=2, fill=b)
+    pen.rectangle((5,11,17,18), fill=c)
+    pen.rounded_rectangle((3,5,20,13), radius=3, fill=a)
+    pen.rounded_rectangle((3,5,19,11), radius=3, fill=c)
+    pen.line([(3,9),(4,6),(7,5),(16,5),(18,6)], fill=e)
+    pen.line([(4,9),(5,7),(15,7)], fill=d)
+    pen.line((5,11,17,11), fill=d)
     pen.rectangle((7,14,16,19), fill=a)
     pen.rectangle((8,15,15,18), fill=c)
     pen.line((8,15,15,15), fill=e)

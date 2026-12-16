@@ -509,19 +509,14 @@ func _gear(center: Vector2) -> void:
 
 
 func _draw_corner(hit: Rect2, gear: bool) -> void:
-	var face := Rect2(hit.get_center() - Vector2(15, 15), Vector2(31, 31))
-	_box(face)
-	_vines(face, BAG_VINES)
+	var center := hit.get_center()
 	if gear:
-		_gear(hit.get_center())
+		_gear(center)
 	else:
-		_image(BAG, hit.get_center())
+		_image(BAG, center)
 	var shortcut := _hint("Esc", "Start") if gear else _hint("I", "Y")
 	if shortcut:
-		var width := maxi(14, int(FONT.get_string_size(shortcut, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x) + 6)
-		var keycap := Rect2(face.end - Vector2(width - 5, 9), Vector2(width, 14))
-		_box(keycap, Frame.POCKET)
-		_center(keycap, shortcut, _colors.accent)
+		_center(Rect2(center + Vector2(-21, 13), Vector2(42, 11)), shortcut, _colors.accent)
 
 
 func _draw_menu() -> void:

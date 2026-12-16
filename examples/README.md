@@ -31,7 +31,7 @@ Each row of vines is 264 pixels high. Center the transparent overlays on their p
 | Pack | 0, 0 | 244 × 264 | 216 × 236 |
 | Task | 244, 0 | 126 × 55 | 110 × 39 |
 | Action | 244, 56 | 105 × 50 | 89 × 34 |
-| Backpack and gear | 244, 108 | 47 × 47 | 31 × 31 |
+| Optional button border | 244, 108 | 47 × 47 | 31 × 31 |
 | Notice ends | 292, 108 and 324, 108 | 32 × 42 each | First and last 16 × 26 of the notice |
 
 ## Terrain

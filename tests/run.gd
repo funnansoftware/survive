@@ -174,6 +174,14 @@ func _check_art(field) -> void:
 	var hud = field.hud
 	check(hud.ICONS.get_size() == Vector2(112, 16), "Seven native 16px HUD icons.")
 	check(hud.SETTINGS_ICONS.get_size() == Vector2(72, 24), "One 24px gear and three 16px audio icons.")
+	var gear: Image = hud.SETTINGS_ICONS.get_image().get_region(Rect2i(0, 0, 24, 24))
+	var bag: Image = hud.Gathering.ATLAS.get_image().get_region(Rect2i(hud.BAG * 24, 0, 24, 24))
+	var visible := gear.get_used_rect().size
+	check(visible == Vector2i(24, 24) and bag.get_used_rect().size == visible,
+		"The gear and backpack artwork should both fill their 24px cells.")
+	var hit: Vector2 = hud._settings_button().size
+	check(hit == hud._bag_button().size and hit.x > visible.x and hit.y > visible.y,
+		"Both corner buttons need matching tap areas larger than their icons.")
 	check(hud.FRAMES.get_size() == Vector2(32 * hud.Frame.size(), 32 * hud.THEMES.size()),
 		"Five palettes with one tile per UI frame.")
 	check(hud.VINES.get_size() == Vector2(384, hud.VINE_ROW * hud.THEMES.size()),
