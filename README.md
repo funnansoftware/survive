@@ -42,7 +42,7 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 
 ## The Fighter and the west fence
 
-Tap the framed portrait on the left to inspect your level 1 Fighter. The red fill shows remaining health, with current and maximum HP underneath. The portrait stays on the left in either handedness mode. On narrow screens it moves above the combat grid so every tile stays accessible.
+Tap the framed portrait on the left to inspect your level 1 Fighter. A translucent red tint fills the portrait from the bottom up as HP increases. The Fighter and shaded gold backdrop remain visible through the tint, with current and maximum HP underneath. The portrait stays on the left in either handedness mode. On narrow screens it moves above the combat grid so every tile stays accessible.
 
 **Fighter** shows your current stats, saving throws and remaining Second Wind uses. **Skills** shows all 18 skill bonuses, with trained skills highlighted. **Guide** has quick controls and the SRD credit.
 

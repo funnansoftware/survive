@@ -5,6 +5,11 @@ const GAP := 4
 const STEP := SIZE.y + GAP
 const WELL_HEIGHT := 26
 const GRID_MARGIN := 125  # Half the battlefield width, plus 8px of clearance.
+const HeroArt := preload("res://actors/hero_art.gd")
+const HEALTH_TINT := Color("ed102440")
+const HEALTH_EDGE := Color("ff433766")
+
+static var _fighter_backdrop: ImageTexture
 
 
 static func slot(view: Vector2, index: int, count: int, in_encounter: bool) -> Rect2:
@@ -31,22 +36,34 @@ static func fill_height(hp: int, maximum: int) -> int:
 	return clampi(roundi(float(WELL_HEIGHT) * hp / maximum), 1, WELL_HEIGHT)
 
 
+static func _backdrop(size: Vector2i, accent: Color) -> ImageTexture:
+	# A few dithered bands of hood color fade to shadow at the edges.
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var light := Vector2(size.x * 0.5, size.y * 0.4)
+	for y in size.y:
+		for x in size.x:
+			var distance := Vector2(x + 0.5, y + 0.5).distance_to(light)
+			var band := floorf((distance + (x + y) % 2) / 3.0)
+			image.set_pixel(x, y, Color("2d2421").lerp(accent, maxf(0.0, 0.9 - band * 0.14)))
+	return ImageTexture.create_from_image(image)
+
+
 static func draw(hud, rect: Rect2, member) -> void:
 	hud._box(rect)
 	var well := Rect2(rect.position + Vector2(4, 4), Vector2(SIZE.x - 8, WELL_HEIGHT))
-	var fill := fill_height(member.hp, member.MAX_HP)
-	var top := well.end.y - fill
+	if not _fighter_backdrop:
+		_fighter_backdrop = _backdrop(Vector2i(well.size), HeroArt.PALETTE["p"])
 	hud.draw_rect(rect.grow(-4), Color("201a24"))
-	hud.draw_rect(well, Color("382330"))
-	if fill:
-		var red := Rect2(well.position.x, top, well.size.x, fill)
-		hud.draw_rect(red, Color("9f2d3c"))
-		hud.draw_rect(red.grow_individual(-2, 0, -2, 0), Color("bd3c46"))
-		hud.draw_rect(Rect2(red.position, Vector2(red.size.x, 1)), Color("f47863"))
+	hud.draw_texture(_fighter_backdrop, well.position)
 	hud._fighter_icon(0, well.get_center())
-	# Shade only the depleted portion, keeping both the face and the HP legible.
-	if fill < WELL_HEIGHT:
-		hud.draw_rect(Rect2(well.position, Vector2(well.size.x, WELL_HEIGHT - fill)), Color("1c152665"))
+
+	# Tint the whole portrait from the bottom up, leaving the frame and HP clear.
+	var fill := fill_height(member.hp, member.MAX_HP)
+	if fill > 0:
+		var red := Rect2(well.position.x, well.end.y - fill, well.size.x, fill)
+		hud.draw_rect(red, HEALTH_TINT)
+		if fill < WELL_HEIGHT:
+			hud.draw_rect(Rect2(red.position, Vector2(red.size.x, 1)), HEALTH_EDGE)
 	hud.draw_rect(Rect2(well.position.x, well.end.y, well.size.x, 1), hud.INK)
 	var label := Rect2(rect.position + Vector2(0, 31), Vector2(SIZE.x, 11))
 	hud._center(label, "%d/%d" % [member.hp, member.MAX_HP], hud.PAPER)
