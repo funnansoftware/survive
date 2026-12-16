@@ -1,6 +1,7 @@
 extends RefCounted
 ## One stable slot per combatant, in the same order used to advance turns.
 const Duel := preload("res://rules/duel.gd")
+const Portraits := preload("res://world/party_portraits.gd")
 const SHEET := preload("res://art/ui/initiative.png")
 const LARGE := 32
 const SMALL := 26
@@ -25,9 +26,9 @@ static func health_width(hp: int, maximum: int) -> int:
 	return roundi(BAR_WIDTH * clampf(float(hp) / maximum, 0.0, 1.0))
 
 
-static func _portrait(hud, rect: Rect2, actor: Duel.Actor, active: bool) -> void:
+static func _portrait(hud, rect: Rect2, actor: Duel.Actor, active: bool, rules: Duel.Fighter) -> void:
 	hud._box(rect, hud.Frame.SELECTED if active else hud.Frame.PANEL)
-	var well := rect.grow(-4)
+	var well := rect.grow(-Portraits.INSET)
 	var fighter := actor == Duel.Actor.FIGHTER
 	var accent := Color("955531") if fighter else Color("973c37")
 	hud.draw_rect(well, accent.darkened(0.46))
@@ -38,6 +39,9 @@ static func _portrait(hud, rect: Rect2, actor: Duel.Actor, active: bool) -> void
 	else:
 		var face := SMALL_FIGHTER if fighter else (BOAR if active else SMALL_BOAR)
 		hud.draw_texture_rect_region(SHEET, well, face)
+	var hp := rules.hp if fighter else rules.boar_hp
+	var maximum := rules.MAX_HP if fighter else rules.BOAR_HP
+	Portraits.draw_damage(hud, well, hp, maximum)
 	if active:
 		var arrow := Vector2(rect.get_center().x - ARROW.size.x / 2, well.end.y)
 		hud.draw_texture_rect_region(SHEET, Rect2(arrow, ARROW.size), ARROW)
@@ -74,5 +78,5 @@ static func draw(hud, duel: Duel, preparing: bool) -> void:
 	var order := Duel.ROSTER if preparing else duel.turn_order
 	for i in order.size():
 		var active := not preparing and i == duel.turn_index
-		_portrait(hud, slot(width, i, order.size(), active), order[i], active)
+		_portrait(hud, slot(width, i, order.size(), active), order[i], active, duel.rules)
 	_enemy(hud, floorf(width / 2), duel.rules.boar_hp, duel.rules.BOAR_HP)

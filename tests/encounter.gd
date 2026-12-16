@@ -65,6 +65,15 @@ static func _test_initiative(check: Callable) -> void:
 	check.call(Initiative.SHEET.get_size() == Vector2(72, 24), "Native initiative art and arrow.")
 	check.call(Initiative.health_width(0, 13) == 0 and Initiative.health_width(13, 13) == Initiative.BAR_WIDTH
 		and Initiative.health_width(7, 13) == 52, "The enemy bar tracks remaining HP.")
+	for active in [true, false]:
+		var well := Initiative.slot(480, 0, 2, active).grow(-Portraits.INSET)
+		var height := int(well.size.y)
+		check.call(Portraits.fill_height(6, 12, height) == height / 2
+			and Portraits.fill_height(4, 13, height) == (17 if active else 12),
+			"Scale the Fighter and boar damage to the current portrait size.")
+		check.call(Portraits.fill_height(0, 12, height) == height
+			and Portraits.fill_height(12, 12, height) == 0,
+			"Defeat fills the portrait and full healing clears it.")
 	for width in [270, 480, 641]:
 		var left := Initiative.slot(width, 0, 2, true)
 		var right := Initiative.slot(width, 1, 2, false)

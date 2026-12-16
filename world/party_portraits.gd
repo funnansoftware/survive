@@ -32,13 +32,23 @@ static func slot(view: Vector2, index: int, count: int, in_encounter: bool) -> R
 	return Rect2(Vector2(x, y).floor(), SIZE)
 
 
-static func fill_height(hp: int, maximum: int) -> int:
+static func fill_height(hp: int, maximum: int, height := WELL_HEIGHT) -> int:
 	if maximum <= 0 or hp >= maximum:
 		return 0
 	if hp <= 0:
-		return WELL_HEIGHT
+		return height
 	var damage := float(maximum - hp) / maximum
-	return clampi(roundi(WELL_HEIGHT * damage), 1, WELL_HEIGHT - 1)
+	return clampi(roundi(height * damage), 1, height - 1)
+
+
+static func draw_damage(hud, well: Rect2, hp: int, maximum: int) -> void:
+	var fill := fill_height(hp, maximum, int(well.size.y))
+	if fill == 0:
+		return
+	var red := Rect2(well.position.x, well.end.y - fill, well.size.x, fill)
+	hud.draw_rect(red, DAMAGE_TINT)
+	if fill < well.size.y:
+		hud.draw_rect(Rect2(red.position, Vector2(red.size.x, 1)), DAMAGE_EDGE)
 
 
 static func _backdrop(size: Vector2i, accent: Color) -> ImageTexture:
@@ -69,13 +79,7 @@ static func draw(hud, rect: Rect2, member) -> void:
 	for height in [11, 8, 5, 2]:
 		hud.draw_rect(Rect2(well.position.x, well.end.y - height, well.size.x, height), Color("14191f22"))
 
-	# The damage layer rises from the inner frame, behind the HP lettering.
-	var fill := fill_height(member.hp, member.MAX_HP)
-	if fill > 0:
-		var red := Rect2(well.position.x, well.end.y - fill, well.size.x, fill)
-		hud.draw_rect(red, DAMAGE_TINT)
-		if fill < WELL_HEIGHT:
-			hud.draw_rect(Rect2(red.position, Vector2(red.size.x, 1)), DAMAGE_EDGE)
+	draw_damage(hud, well, member.hp, member.MAX_HP)
 
 	var label := Rect2(well.position.x, well.end.y - 11, well.size.x, 11)
 	var value := "%d/%d" % [member.hp, member.MAX_HP]
