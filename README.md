@@ -161,7 +161,7 @@ python3 tools/art/campfire_audio.py  # NumPy and FFmpeg
 
 ## Build and test
 
-Use Godot 4.7.2 (standard edition), matching export templates, and Python 3. Open `project.godot` in Godot and press F5, or run `godot --path .` from the repository root.
+Use Godot 4.8 (standard edition), matching export templates, and Python 3. Open `project.godot` in Godot and press F5, or run `godot --path .` from the repository root.
 
 ```sh
 python3 tools/ci.py test
@@ -172,7 +172,7 @@ With Godot on your PATH, these commands run with the editor window closed. You c
 
 | Package target | Artifact |
 | --- | --- |
-| `android` | Signed preview APK for ARM64 phones and x86-64 emulators. |
+| `android` | Signed ARM64 preview APK for phones and ARM64 emulators. |
 | `macos` | Universal macOS application in a ZIP. Public distribution outside Steam may also require Developer ID signing and notarization. |
 | `windows` | Windows x86-64 executable and project data. |
 | `linux` | Linux x86-64 executable with embedded project data. |
@@ -189,11 +189,24 @@ Open [Android builds](https://github.com/funnansoftware/survive/actions/workflow
 
 The preview uses `com.funnansoftware.survive.preview` and the runner's debug signing key. Fresh runners generate different keys. If Android reports a signature conflict, uninstall the previous preview first. **Uninstalling deletes its local saves.** These builds are for testing only.
 
-For a local Linux build, install the matching Godot Android debug template, JDK 21 and Android SDK Platform-Tools and Build-Tools. Set `JAVA_HOME` and `ANDROID_HOME`, then run `python3 tools/ci.py package android`. The command verifies the APK signature before packaging.
+For a desktop editor, choose **Project → Setup Android Build** in Godot 4.8 to install the Android and Java SDKs. Install the Android debug template in the export template manager.
+
+For a headless Linux build, set `JAVA_HOME` and `ANDROID_HOME`. CI uses JDK 21 and the Android SDK command-line tools in `cmdline-tools/latest`. Godot checks for the SDK platform and build tools even when Gradle is disabled.
+
+```sh
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" platform-tools "platforms;android-36" "build-tools;36.1.0"
+python3 tools/ci.py package android
+```
+
+Packaging verifies the signature and checks the native libraries for ARM64. For an x86-64 emulator, enable x86-64 on a separate Android preset and export it from the editor.
 
 ## Development containers
 
 In VS Code, choose **Dev Containers: Reopen in Container** and select the Linux/web or SteamOS configuration. Both include the headless editor, export templates, and the Godot Tools extension. The SteamOS configuration uses Valve’s x86-64 Steam Linux Runtime SDK. Windows and macOS builds run on their native GitHub-hosted runners. Steam Deck controller behavior, text readability, and frame rate still need testing on hardware.
+
+The installer downloads the editor for the host and fetches only the template files each job uses. For example, `python3 .github/actions/setup-godot/install.py --bin-dir ./build/bin --target linux web` installs the two release templates in the Linux/web image. Steam needs the Windows, universal macOS and Linux templates. The Linux template serves both the client and the dedicated server.
+
+Godot publishes a single template archive. The installer requests byte ranges from the official mirror and verifies each compressed member against its pinned SHA-256 before unpacking. For a new engine release, verify the full standard `.tpz` against the official checksums once, then run `python3 tools/godot_template_pins.py /path/to/export_templates.tpz` and copy the printed ranges and digests into `install.py`.
 
 ### Images in GitHub Actions
 

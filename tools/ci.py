@@ -66,8 +66,11 @@ def export_android(godot, project, preset, exported, scratch):
     java = os.environ.get("JAVA_HOME")
     if not sdk or not java:
         raise RuntimeError("Set ANDROID_HOME and JAVA_HOME to package Android on Linux")
+    signer = Path(sdk) / "build-tools" / "36.1.0" / "apksigner"
+    if not signer.is_file():
+        raise RuntimeError('Install the required Android SDK build tools with sdkmanager "build-tools;36.1.0"')
     config = scratch / "config"
-    settings = config / "godot" / "editor_settings-4.7.tres"
+    settings = config / "godot" / "editor_settings-4.8.tres"
     settings.parent.mkdir(parents=True)
     settings.write_text(
         '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n'
@@ -77,11 +80,11 @@ def export_android(godot, project, preset, exported, scratch):
     )
     env = dict(os.environ, XDG_CONFIG_HOME=str(config))
     run_godot(godot, ["--path", project, "--export-debug", preset, exported], scratch, env)
-    signers = list((Path(sdk) / "build-tools").glob("*/apksigner"))
-    if not signers:
-        raise RuntimeError("Install Android SDK Build-Tools to verify APK signatures")
-    signer = max(signers, key=lambda path: tuple(map(int, path.parent.name.split("-")[0].split("."))))
     subprocess.run([signer, "verify", "--verbose", exported], check=True)
+    with zipfile.ZipFile(exported) as apk:
+        abis = {path.split("/")[1] for path in apk.namelist() if path.startswith("lib/")}
+        if abis != {"arm64-v8a"} or "lib/arm64-v8a/libgodot_android.so" not in apk.namelist():
+            raise RuntimeError(f"Expected an ARM64 phone APK, found {sorted(abis)}")
     # Only incremental adb installs use the separate v4 signature.
     exported.with_suffix(".apk.idsig").unlink(missing_ok=True)
 
