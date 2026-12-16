@@ -563,6 +563,7 @@ func _draw() -> void:
 		return
 	for i in encounter.party.size():
 		Portraits.draw(self, _portrait(i), encounter.party[i])
+	battle.draw_rolls()
 	if encounter.active:
 		battle.draw()
 		return
@@ -575,9 +576,13 @@ func _draw() -> void:
 	_draw_sneak()
 	if encounter.notice_time > 0:
 		var alpha := smoothstep(0.0, 0.4, encounter.notice_time)
-		var width := FONT.get_string_size(encounter.notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		var baseline := Vector2(floorf((get_viewport_rect().size.x - width) / 2), 65 if _seconds > 0 else 72)
-		_outlined_text(baseline, encounter.notice, Color(encounter.notice_color, alpha))
+		var notice: String = encounter.notice
+		if encounter.fighter_dice.rolling and encounter.sneaking:
+			notice = "Stealth    DC %d" % encounter.STEALTH_DC
+		var width := FONT.get_string_size(notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var y := 65 if _seconds > 0 or encounter.fighter_dice.visible else 72
+		var baseline := Vector2(floorf((get_viewport_rect().size.x - width) / 2), y)
+		_outlined_text(baseline, notice, Color(encounter.notice_color, alpha))
 	if _seconds > 0:
 		var width := FONT.get_string_size(_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 36
 		var y := 74 if encounter.notice_time > 0 else 62

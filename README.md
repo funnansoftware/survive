@@ -54,6 +54,8 @@ Walk west from the crossroads. The boar faces east along the road. Tap the eye a
 
 While sneaking, entering the cone automatically rolls Dexterity (Stealth) once. Your Fighter rolls 1d20 + 4 against DC 15. Meet or beat 15 and you stay hidden until you leave the cone or stand up. The next crossing requires a new check. A failed roll, walking into view or standing up in sight starts initiative right there on the field. You can also tap the nearby boar to engage voluntarily.
 
+Dice tumble above the character making the roll. Each face shows the natural roll before modifiers. Both characters roll initiative together. With Advantage or Disadvantage, the game dims the discarded d20. A hit also shows the damage dice, including extra dice for a charge or critical hit. Second Wind shows the d10 even if the Fighter needs fewer hit points than the roll grants.
+
 ### Taking a turn
 
 - Tap a blue tile to move 5 feet per square. Amber mud costs 10 feet to enter. Trunks and the fence block routes. Corners cannot be cut diagonally.
@@ -96,6 +98,7 @@ godot --headless --path . --script tools/art/props.gd
 godot --headless --path . --script tools/art/frames.gd
 godot --headless --path . --script tools/art/vines.gd
 godot --headless --path . --script tools/art/settings_icons.gd
+python3 tools/art/dice.py  # NumPy and Pillow
 python3 tools/art/forage.py
 python3 tools/art/terrain.py
 python3 tools/art/encounter_audio.py

@@ -127,12 +127,16 @@ func _health(top: Rect2) -> void:
 	var right := Vector2(top.end.x - 86, p.y)
 	hud._fighter_icon(4, p + Vector2(17, 17))
 	hud._panel_text(p + Vector2(31, 5), "Round %d" % duel.round_number, hud._colors.heading)
-	hud._panel_text(p + Vector2(31, 17), "%d ft left" % duel.feet, hud._colors.body)
+	if not encounter.preparing:
+		hud._panel_text(p + Vector2(31, 17), "%d ft left" % duel.feet, hud._colors.body)
 	hud.draw_texture_rect_region(Boar, Rect2(right + Vector2(46, 1), Vector2(-38, 30)), Rect2(5, 2, 38, 30))
 	hud._panel_text(right + Vector2(1, 6), "HP %d/%d" % [rules.boar_hp, rules.BOAR_HP], hud._colors.body)
 	_bar(right + Vector2(1, 20), 46, rules.boar_hp, rules.BOAR_HP)
 	var status := "Your turn" if duel.player_turn else "Boar's turn"
 	var detail := "Action ready" if duel.action else "Action spent"
+	if encounter.preparing:
+		status = "Initiative"
+		detail = "Rolling" if encounter.boar_dice.rolling else "Pending"
 	var middle := Rect2(p + Vector2(85, 4), Vector2(top.size.x - 170, 12))
 	_middle(middle, status, hud._colors.heading)
 	middle.position.y += 12
@@ -140,16 +144,19 @@ func _health(top: Rect2) -> void:
 
 
 func draw() -> void:
-	var view := hud.get_viewport_rect().size
 	var area := _area()
 	var top := Rect2(area.position.x, 4, area.size.x, 52)
 	hud._box(top)
 	_health(top)
 	hud.draw_rect(Rect2(top.position + Vector2(10, 31), Vector2(top.size.x - 20, 1)), hud._colors.line)
 	hud._fighter_icon(7, top.position + Vector2(17, 41))
-	_middle(Rect2(top.position + Vector2(21, 32), Vector2(top.size.x - 30, 17)), encounter.log_line, hud._colors.body)
-	hud._box(area)
+	var line := encounter.log_line
 	var hint := encounter.hint
+	if encounter.preparing and encounter.fighter_dice.rolling and not encounter.boar_dice.rolling:
+		line = "Stealth    DC %d" % Encounter.STEALTH_DC
+		hint = "Stealth check"
+	_middle(Rect2(top.position + Vector2(21, 32), Vector2(top.size.x - 30, 17)), line, hud._colors.body)
+	hud._box(area)
 	if encounter.cursor != Encounter.NO_CELL and encounter.reach.has(encounter.cursor) and encounter.cursor != encounter._warning:
 		hint = "Move %d ft   •   Confirm to move" % encounter.reach[encounter.cursor]
 	var row := Rect2(area.position + Vector2(0, 2), Vector2(area.size.x, 14))
@@ -167,10 +174,53 @@ func draw() -> void:
 			hud._text(r.position + Vector2(r.size.x - 11, 5), str(encounter.rules.winds), hud.PAPER)
 		r.position.y += 9
 		hud._center(r, ACTIONS[i], ink if enabled else Color("acada1"))
-	if encounter.float_age < 0.92:
+
+
+func _dice_rect(pc: bool, view: Vector2) -> Rect2:
+	var dice := encounter.fighter_dice if pc else encounter.boar_dice
+	if not dice.visible:
+		return Rect2()
+	var actor := encounter._player if pc else encounter._animal
+	var other := encounter._animal if pc else encounter._player
+	var feet := actor.get_global_transform_with_canvas().origin
+	var height := 36 if pc and not encounter.sneaking else 31
+	var top := 58 if encounter.active else 72
+	var box := dice.bounds(feet, height, view, top)
+	# At the top row, or with the two actors in a column, there may be
+	# another head or the status bar directly above the roller.
+	var other_feet := other.get_global_transform_with_canvas().origin
+	# Check the entire arc, independent of the current frame.
+	var overhead := feet.y - other_feet.y
+	var crowded := overhead > 0 and overhead < height + dice.CELL + dice.RISE + 2
+	var same_column := absf(other_feet.x - box.get_center().x) < box.size.x / 2 + 12
+	if top + dice.CELL > feet.y - height + 3 or (crowded and same_column):
+		var offset := box.size.x + 17
+		var left := feet.x < other_feet.x if not is_equal_approx(feet.x, other_feet.x) else pc
+		if feet.x + offset > view.x - 2:
+			left = true
+		elif feet.x - offset < 2:
+			left = false
+		box.position.x = roundf(feet.x - offset if left else feet.x + 17)
+	return box
+
+
+func draw_rolls() -> void:
+	if not encounter.fighter_dice.visible and not encounter.boar_dice.visible and encounter.float_age >= 0.92:
+		return
+	var view := hud.get_viewport_rect().size
+	var fighter := _dice_rect(true, view)
+	var boar := _dice_rect(false, view)
+	if fighter.has_area():
+		encounter.fighter_dice.draw(hud, fighter)
+	if boar.has_area():
+		encounter.boar_dice.draw(hud, boar)
+	if encounter.active and encounter.float_age < 0.92:
 		var k := encounter.float_age / 0.92
 		var pos := encounter.get_global_transform_with_canvas() * encounter.float_origin
 		pos.y = maxf(64.0, pos.y - 37 - 20 * k)
+		for box in [fighter, boar]:
+			if box.has_area() and box.grow_individual(14, 7, 14, 7).has_point(pos):
+				pos.x = box.position.x - 14 if pos.x < box.get_center().x else box.end.x + 14
 		pos.x = clampf(pos.x, 20, view.x - 20)
 		var tint := Color(encounter.float_color, 1.0 - smoothstep(0.55, 1.0, k))
 		hud._text(pos - Vector2(8, 6), encounter.float_text, tint, Color(hud.INK, tint.a))

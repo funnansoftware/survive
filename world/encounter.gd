@@ -4,6 +4,7 @@ const Fighter := preload("res://rules/fighter.gd")
 const Grid := preload("res://rules/battle_grid.gd")
 const Duel := preload("res://rules/duel.gd")
 const Boar := preload("res://actors/boar.gd")
+const RollDisplay := preload("res://world/roll_display.gd")
 const Sight := preload("res://rules/sight.gd")
 const CELL := 26
 const DEN := Vector2(432, 450)
@@ -28,6 +29,9 @@ var locked: bool:
 	get: return _duration > 0
 var cleared: bool:
 	get: return not active and rules.boar_hp == 0
+var preparing := false
+var fighter_dice := RollDisplay.new()
+var boar_dice := RollDisplay.new()
 var sneaking := false
 var sight := Sight.new(SIGHT_RANGE, deg_to_rad(38.0))
 var notice := ""
@@ -188,6 +192,7 @@ func _watch() -> void:
 		return
 	if sneaking:
 		var roll := rules.check("Stealth", STEALTH_DC)
+		fighter_dice.toss(20, roll.rolls)
 		var check := "Stealth  %d + %d = %d   DC %d" % [roll.roll, roll.bonus, roll.total, STEALTH_DC]
 		_audio.cue("roll")
 		if roll.success:
@@ -221,6 +226,10 @@ func try_engage(screen := Vector2.INF) -> bool:
 func advance(delta: float) -> void:
 	_clock += delta
 	float_age += delta
+	if fighter_dice.visible or boar_dice.visible:
+		fighter_dice.advance(delta)
+		boar_dice.advance(delta)
+		_field.hud.queue_redraw()
 	if not active and not _field.hud.open:
 		if notice_time > 0:
 			notice_time = maxf(0.0, notice_time - delta)
@@ -321,6 +330,7 @@ func _start_fight(alert := "") -> void:
 	var boar := Grid.SIZE / 2 - offset / 2
 	_origin = _animal.position - Vector2(boar) * CELL
 	var board := _terrain()
+	preparing = true
 	duel = Duel.new(rules, board, _start_cell(board, boar), boar)
 	log_line = alert if alert else "Wild boar"
 	hint = "Spotted!" if alert else "Roll initiative"
@@ -330,10 +340,17 @@ func _start_fight(alert := "") -> void:
 	if alert:
 		await _play("spotted", 1.1)
 	var order := duel.initiative
-	log_line = "Initiative    Fighter %d    Boar %d" % [order.fighter, order.boar]
-	hint = "You act first" if duel.player_turn else "The boar acts first"
+	fighter_dice.toss(20, [order.fighter_roll])
+	boar_dice.toss(20, [order.boar_roll])
+	log_line = "Rolling initiative"
+	hint = "Fighter and boar roll a d20"
 	_audio.cue("roll")
-	await _play("initiative", 1.15)
+	await _play("initiative", RollDisplay.SPIN)
+	preparing = false
+	log_line = "Initiative   Fighter %d+%d=%d   Boar %d" % [
+		order.fighter_roll, order.fighter - order.fighter_roll, order.fighter, order.boar]
+	hint = "You act first" if duel.player_turn else "The boar acts first"
+	await _play("initiative", RollDisplay.LIFETIME - RollDisplay.SPIN)
 	if not duel.player_turn:
 		await _enemy_turn()
 	if active:
@@ -395,7 +412,12 @@ func act(index: int) -> void:
 			log_line = "Dodge    Harder to hit until your turn"
 			hint = "Dodging. Move, use Wind or end turn."
 		Action.WIND:
+			fighter_dice.begin(10)
+			_audio.cue("roll")
+			hint = "Second Wind"
+			await _play("wind", RollDisplay.SPIN)
 			var healed := duel.wind()
+			fighter_dice.land([rules.wind_roll])
 			_audio.cue("heal")
 			_float(_player.position, "+%d" % healed, Color("b6ff94"))
 			log_line = "Second Wind    +%d HP    %d left" % [healed, rules.winds]
@@ -472,9 +494,14 @@ func _attack(charge := false, reaction := false) -> void:
 	hint = "Fighter attacks" if pc else ("Boar charges!" if charge else "Boar attacks")
 	if reaction:
 		hint = "Opportunity attack!"
+	var dice := fighter_dice if pc else boar_dice
+	dice.begin(20, 1 if rules.attack_edge(pc) == 0 else 2)
+	_audio.cue("roll")
+	await _play("windup", RollDisplay.SPIN - 0.23)
 	_audio.cue(kind)
 	await _play(kind, 0.23)
 	var hit := duel.opportunity() if reaction else duel.attack(charge)
+	dice.land(hit.rolls, hit.roll)
 	_contact = hit.success
 	var label := "Fighter" if pc else ("Charge" if charge else "Boar")
 	var edge := " (adv)" if hit.edge == 1 else (" (dis)" if hit.edge == -1 else "")
@@ -488,6 +515,11 @@ func _attack(charge := false, reaction := false) -> void:
 	_float(_animal.position if pc else _player.position, "-%d" % hit.amount if _contact else "Miss",
 		Color("ffde85") if pc else Color("ff9986"))
 	await _play("strike" if pc else "impact", 0.31)
+	if _contact:
+		# Let the attack die settle first, then show all of the damage dice.
+		await _play("recover", 0.28)
+		dice.toss(8 if pc else 6, hit.damage_rolls)
+		await _play("damage", RollDisplay.SPIN + 0.18)
 	if not duel.alive():
 		hint = "Defeated" if rules.hp == 0 else "Boar defeated"
 		_audio.cue("defeat" if rules.hp == 0 else "victory")
@@ -502,7 +534,7 @@ func _attack(charge := false, reaction := false) -> void:
 			sight.update(_animal.position, Vector2.ZERO, [])
 			_notify("Boar defeated")
 		_leave()
-	elif not pc:
+	elif not pc and not _contact:
 		await _play("recover", 0.58)
 
 
@@ -515,6 +547,8 @@ func _float(where: Vector2, label: String, color: Color) -> void:
 
 func _leave() -> void:
 	duel = null
+	fighter_dice.clear()
+	boar_dice.clear()
 	# Resume at the last position. Allow an exit before the boar can engage again.
 	if not cleared:
 		_update_sight()

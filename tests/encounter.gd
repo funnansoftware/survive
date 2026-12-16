@@ -1,5 +1,6 @@
 extends RefCounted
 ## Exercise the live field, including the turn animations and the return to exploration.
+const Dice := preload("res://world/roll_display.gd")
 const Encounter := preload("res://world/encounter.gd")
 const Sheet := preload("res://world/fighter_sheet.gd")
 const Portraits := preload("res://world/party_portraits.gd")
@@ -34,6 +35,29 @@ static func _pad(field, button: JoyButton) -> void:
 static func _visit(field, position: Vector2) -> void:
 	field.player.position = position
 	field.encounter.advance(0.2)
+
+
+static func _test_dice(check: Callable) -> void:
+	var dice := Dice.new()
+	check.call(Dice.SHEET.get_size() == Vector2(312, 104), "Twelve frames for each of four dice.")
+	dice.toss(20, [14])
+	var feet := Vector2(180, 180)
+	var view := Vector2(270, 480)
+	var start := dice.bounds(feet, 36, view, 58)
+	dice.advance(Dice.SPIN * 0.5)
+	var peak := dice.bounds(feet, 36, view, 58)
+	check.call(dice.rolling and peak.position.y < start.position.y, "The die rises during its tumble.")
+	dice.advance(Dice.SPIN * 0.5)
+	var walked := dice.bounds(feet + Vector2.RIGHT * 20, 36, view, 58)
+	check.call(not dice.rolling and dice.visible and walked.position == start.position + Vector2.RIGHT * 20,
+		"The landed die follows its owner and stays visible.")
+	dice.advance(Dice.LIFETIME)
+	check.call(not dice.visible, "A settled die fades out on the field clock.")
+	dice.toss(6, [2, 4, 6, 1])
+	for point in [Vector2(22, 81), Vector2(247, 81)]:
+		var box := dice.bounds(point, 31, view, 58)
+		check.call(box.position.y >= 58 and Rect2(Vector2.ZERO, view).encloses(box),
+			"All four critical charge dice fit a narrow screen below the status panel.")
 
 
 static func _test_layout(check: Callable) -> void:
@@ -96,6 +120,7 @@ static func _test_party(field, check: Callable) -> void:
 static func run(tree, field, check: Callable) -> void:
 	var hud = field.hud
 	var back_quits: bool = tree.quit_on_go_back
+	_test_dice(check)
 	_test_layout(check)
 	_test_party(field, check)
 	_tap(field, hud._portrait().get_center())
@@ -175,6 +200,9 @@ static func _test_sneak(tree, field, check: Callable) -> void:
 	check.call(encounter.sight.contains(field.player.position) and encounter.sneaking
 		and not encounter.active and rolls.rolls.size() == 1 and encounter.notice.contains("Stealth"),
 		"A successful Stealth check leaves the fighter free to keep moving.")
+	check.call(encounter.fighter_dice.visible and encounter.fighter_dice.sides == 20
+		and encounter.fighter_dice.faces == PackedInt32Array([11]) and not encounter.boar_dice.visible,
+		"Stealth displays the natural d20 over the Fighter alone.")
 	_tap(field, hud._bag_button().get_center())
 	_pad(field, JOY_BUTTON_LEFT_STICK)
 	_pad(field, JOY_BUTTON_B)
@@ -200,10 +228,20 @@ static func _test_turn(field, check: Callable) -> void:
 		and not field.get_tree().quit_on_go_back, "Standing up in plain sight starts initiative.")
 	check.call(encounter.locked and not encounter.can_use(Encounter.Action.ATTACK),
 		"Initiative must finish before the first action.")
+	for i in 12:
+		if encounter.boar_dice.rolling:
+			break
+		encounter.advance(0.2)
+	check.call(encounter.fighter_dice.rolling and encounter.boar_dice.rolling
+		and encounter.fighter_dice.faces == PackedInt32Array([18])
+		and encounter.boar_dice.faces == PackedInt32Array([6]) and encounter.rules.rolls[0] == 12,
+		"Both initiative dice roll simultaneously and leave the next attack untouched.")
 	_finish(encounter, check)
 	var duel = encounter.duel
 	check.call(duel != null and duel.initiative.first and duel.player_turn and duel.round_number == 1,
 		"Winning initiative gives the fighter the first turn.")
+	check.call(encounter.log_line.contains("18+2=20") and not encounter.preparing,
+		"The initiative total explains the bonus added to the visible die.")
 	if duel == null:
 		return
 	var feet: int = duel.feet
@@ -224,11 +262,27 @@ static func _test_turn(field, check: Callable) -> void:
 	check.call(field.player.position == encounter.point(step) and duel.feet == 25 and duel.action,
 		"A five-foot step on the road preserves the action.")
 	_pad(field, JOY_BUTTON_X)
+	for i in 10:
+		if encounter.fighter_dice.visible and not encounter.fighter_dice.rolling:
+			break
+		encounter.advance(0.2)
+	check.call(encounter.fighter_dice.sides == 20 and encounter.fighter_dice.faces == PackedInt32Array([12]),
+		"An attack lands on the d20 that determined the hit.")
 	_finish(encounter, check)
+	check.call(encounter.fighter_dice.sides == 8 and encounter.fighter_dice.faces == PackedInt32Array([3]),
+		"The Fighter rolls a d8 for damage after the attack roll.")
 	check.call(duel.adjacent() and encounter.rules.boar_hp == 7 and not duel.action and duel.bonus,
 		"Attack closes the gap and spends only the action.")
 	_pad(field, JOY_BUTTON_A)
+	for i in 10:
+		if encounter.boar_dice.visible and not encounter.boar_dice.rolling:
+			break
+		encounter.advance(0.2)
+	check.call(encounter.boar_dice.faces == PackedInt32Array([15, 16]) and encounter.boar_dice.kept == 0,
+		"The sapped boar rolls two d20s and keeps the lower number.")
 	_finish(encounter, check)
+	check.call(encounter.boar_dice.sides == 6 and encounter.boar_dice.faces == PackedInt32Array([3]),
+		"Boar damage is a separate d6 over the boar.")
 	check.call(duel.round_number == 2 and duel.player_turn and encounter.rules.hp == 8
 		and encounter.can_use(Encounter.Action.WIND), "The boar hits and returns control to the fighter.")
 	_tap(field, hud.battle.button(Encounter.Action.WIND).get_center())
@@ -244,12 +298,16 @@ static func _test_turn(field, check: Callable) -> void:
 	_finish(encounter, check)
 	check.call(not encounter.rules.reaction and duel.player == away,
 		"The confirmed move resolves exactly one opportunity attack.")
+	check.call(encounter.boar_dice.sides == 20 and encounter.boar_dice.faces == PackedInt32Array([1]),
+		"An opportunity miss shows only the boar's d20 during the Fighter's turn.")
 	var feet_before: Vector2 = field.player.position
 	encounter.act(Encounter.Action.FLEE)
 	encounter.advance(0.2)
 	check.call(not encounter.active and field.player.position == feet_before
 		and encounter.rules.boar_hp == 7 and encounter.rules.winds == 1,
 		"Disengaging preserves positions, wounds and spent resources.")
+	check.call(not encounter.fighter_dice.visible and not encounter.boar_dice.visible,
+		"Leaving combat clears both overhead rolls.")
 
 
 static func _test_pursuit(tree, field, check: Callable) -> void:

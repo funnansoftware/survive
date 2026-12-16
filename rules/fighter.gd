@@ -25,6 +25,7 @@ const TRAINED := ["Athletics", "Perception", "Survival", "Stealth"]
 var hp := MAX_HP
 var boar_hp := BOAR_HP
 var winds := 2
+var wind_roll := 0
 var prone := false
 var dodging := false
 var sapped := false
@@ -49,33 +50,41 @@ static func skill_bonus(skill: String) -> int:
 
 
 func initiative() -> Dictionary:
-	var fighter := _die(20) + modifier(Ability.DEX)
+	var fighter_roll := _die(20)
+	var fighter := fighter_roll + modifier(Ability.DEX)
 	var boar := _die(20)
-	return {fighter=fighter, boar=boar, first=fighter >= boar}
+	return {fighter=fighter, boar=boar, first=fighter >= boar,
+		fighter_roll=fighter_roll, boar_roll=boar}
 
 
 func check(skill: String, dc: int, edge := 0) -> Dictionary:
 	return _test(skill_bonus(skill), dc, edge, false)
 
 
+func attack_edge(fighter: bool) -> int:
+	if fighter:
+		return -1 if prone else 0
+	# Multiple sources on one side never outweigh the opposite side.
+	var advantage := prone or boar_hp * 2 <= BOAR_HP
+	var disadvantage := dodging or sapped
+	return int(advantage) - int(disadvantage)
+
+
 func strike() -> Dictionary:
 	var strength := modifier(Ability.STR)
-	var hit := _test(strength + PROFICIENCY, BOAR_AC, -1 if prone else 0, true)
+	var hit := _test(strength + PROFICIENCY, BOAR_AC, attack_edge(true), true)
 	if hit.success:
-		hit.amount = _damage(8, 1, hit.critical) + strength
+		_damage(hit, 8, 1, strength)
 		boar_hp = maxi(0, boar_hp - hit.amount)
 		sapped = true
 	return hit
 
 
 func gore(charge: bool) -> Dictionary:
-	# Multiple sources on one side never outweigh the opposite side.
-	var advantage := prone or boar_hp * 2 <= BOAR_HP
-	var disadvantage := dodging or sapped
-	var hit := _test(3, AC, int(advantage) - int(disadvantage), true)
+	var hit := _test(3, AC, attack_edge(false), true)
 	sapped = false
 	if hit.success:
-		hit.amount = _damage(6, 2 if charge else 1, hit.critical) + 1
+		_damage(hit, 6, 2 if charge else 1, 1)
 		hp = maxi(0, hp - hit.amount)
 		if charge:
 			prone = true
@@ -84,8 +93,10 @@ func gore(charge: bool) -> Dictionary:
 
 func second_wind() -> int:
 	if winds <= 0 or hp <= 0 or hp >= MAX_HP:
+		wind_roll = 0
 		return 0
-	var restored := mini(MAX_HP - hp, _die(10) + 1)
+	wind_roll = _die(10)
+	var restored := mini(MAX_HP - hp, wind_roll + 1)
 	hp += restored
 	winds -= 1
 	return restored
@@ -97,18 +108,21 @@ func _die(sides: int) -> int:
 
 func _test(bonus: int, target: int, edge: int, attack: bool) -> Dictionary:
 	var roll := _die(20)
+	var rolls := PackedInt32Array([roll])
 	if edge != 0:
 		var other := _die(20)
+		rolls.append(other)
 		roll = maxi(roll, other) if edge > 0 else mini(roll, other)
 	var total := roll + bonus
 	var critical := attack and roll == 20
 	var success := critical or (total >= target and not (attack and roll == 1))
-	return {roll=roll, bonus=bonus, total=total, success=success, critical=critical,
-		amount=0, edge=edge}
+	return {roll=roll, rolls=rolls, bonus=bonus, total=total, success=success, critical=critical,
+		amount=0, damage_rolls=PackedInt32Array(), edge=edge}
 
 
-func _damage(sides: int, count: int, critical: bool) -> int:
-	var amount := 0
-	for i in (count * 2 if critical else count):
-		amount += _die(sides)
-	return amount
+func _damage(hit: Dictionary, sides: int, count: int, bonus: int) -> void:
+	hit.amount = bonus
+	for i in (count * 2 if hit.critical else count):
+		var face := _die(sides)
+		hit.damage_rolls.append(face)
+		hit.amount += face

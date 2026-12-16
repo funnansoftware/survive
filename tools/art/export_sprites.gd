@@ -73,7 +73,7 @@ func _pack() -> void:
 	_write("Godot/art/actors/stealth.png", Art.new().bake_stealth().save_png_to_buffer())
 	for file in ["items.png", "broken_rail.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
-	for file in ["supplies.png", "settings.png", "fighter.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
+	for file in ["supplies.png", "settings.png", "fighter.png", "dice.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
 		_write("Godot/art/ui/" + file, FileAccess.get_file_as_bytes("res://art/ui/" + file))
 	_pack_themes()
 	var items := preload("res://art/forage/items.png").get_image()
