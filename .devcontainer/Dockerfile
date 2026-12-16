@@ -1,5 +1,5 @@
 ARG RUNTIME=linux
-FROM debian:bookworm-slim AS linux-base
+FROM public.ecr.aws/docker/library/debian:bookworm-slim AS linux-base
 FROM registry.gitlab.steamos.cloud/steamrt/steamrt4/sdk:4.0.20260928.262390@sha256:0c056268506cc0152b6dad5756a52075ee1a3e86845d35d9c7acecb9971842e1 AS steam-base
 
 FROM ${RUNTIME}-base AS devcontainer

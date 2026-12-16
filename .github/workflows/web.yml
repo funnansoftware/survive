@@ -9,14 +9,14 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
-    uses: ./.github/workflows/package.yml
+    uses: ./.github/workflows/devcontainer.yml
     with:
       target: web
-      runner: ubuntu-24.04

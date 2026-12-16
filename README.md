@@ -169,6 +169,16 @@ For a local Linux build, install the matching Godot Android debug template, JDK 
 
 In VS Code, choose **Dev Containers: Reopen in Container** and select the Linux/web or SteamOS configuration. Both include the headless editor, export templates, and the Godot Tools extension. The SteamOS configuration uses Valve’s x86-64 Steam Linux Runtime SDK. Windows and macOS builds run on their native GitHub-hosted runners. Steam Deck controller behavior, text readability, and frame rate still need testing on hardware.
 
+### Images in GitHub Actions
+
+Linux and web use the same `linux-amd64-<hash>` image in `ghcr.io/funnansoftware/survive-devcontainer`. SteamOS uses `steam-amd64-<hash>` in the same package. The Debian base for Linux and web comes from the Docker Official Images mirror on ECR Public. Android, macOS and Windows keep their native builds.
+
+On a push or manual run on `main`, the reusable `devcontainer.yml` workflow checks GHCR for the matching tag. The tag includes a hash of the tracked Dockerfile, its `.dockerignore` and the entire `.github/actions/setup-godot/` directory copied into the image. A change to the game, tests or VS Code settings reuses the existing image. To refresh the base system, update the base reference in the Dockerfile.
+
+The first job for each runtime builds and pushes a missing tag. The lookup and publish steps share a concurrency group so simultaneous Linux and web runs cannot both build it. Each packaging job waits for its image and pulls the exact digest returned by the publisher. It mounts the current checkout at `/work`. The web browser check still runs on the host.
+
+Only the publisher needs `packages: write` on the automatic `GITHUB_TOKEN`. Packaging jobs use `packages: read`. Pull requests and manual runs on other branches use a matching image when available. If the tag is missing or inaccessible to a fork, the job builds a temporary image on its runner and never pushes it.
+
 ## Coding agents
 
 `AGENTS.md` describes the project for coding agents. `CLAUDE.md` imports it for Claude Code. The survival and simulation skills are in `.agents/skills/`, where Codex finds them. `.claude/skills/` links to the same folders for Claude Code. On Windows, clone with `git clone -c core.symlinks=true` and turn on Developer Mode, or those links check out as plain text files. Both agents can use the Aseprite MCP server, which is configured in `.codex/config.toml` for Codex and `.mcp.json` for Claude Code. Claude Code asks before it starts a project MCP server.

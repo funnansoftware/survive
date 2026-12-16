@@ -1,0 +1,51 @@
+name: devcontainer
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    # The Linux and web workflows can start together. Look up the tag inside
+    # the lock so that only the first job builds a missing image.
+    concurrency:
+      group: devcontainer-${{ inputs.target == 'steam' && 'steam' || 'linux' }}-amd64
+      cancel-in-progress: false
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .devcontainer
+            .github/actions
+      - name: Reuse or publish the devcontainer
+        id: publish
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: bash .github/actions/devcontainer/image.sh publish
+
+  build:
+    needs: publish
+    if: ${{ !cancelled() && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
+    uses: ./.github/workflows/package.yml
+    with:
+      target: ${{ inputs.target }}
+      runner: ubuntu-24.04
+      image_ref: ${{ needs.publish.outputs.image }}

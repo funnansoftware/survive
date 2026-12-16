@@ -9,9 +9,12 @@ on:
       runner:
         type: string
         required: true
+      image_ref:
+        type: string
+        required: false
 
-permissions:
-  contents: read
+# Inherit contents: read from the native callers. The devcontainer caller
+# also grants packages: read to pull the selected image.
 
 jobs:
   package:
@@ -58,16 +61,23 @@ jobs:
           python tools/ci.py test
           python tools/ci.py package "$TARGET"
 
+      - name: Pull the devcontainer or build a PR preview
+        if: runner.os == 'Linux' && inputs.target != 'android'
+        id: container
+        shell: bash
+        env:
+          IMAGE_REF: ${{ inputs.image_ref }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: bash .github/actions/devcontainer/image.sh pull
+
       - name: Test and package in the devcontainer
         if: runner.os == 'Linux' && inputs.target != 'android'
         shell: bash
+        env:
+          IMAGE: ${{ steps.container.outputs.image }}
         run: |
-          runtime=linux
-          if [[ "$TARGET" == steam ]]; then runtime=steam; fi
-          docker build --platform linux/amd64 --build-arg "RUNTIME=$runtime" \
-            -f .devcontainer/Dockerfile -t survive-ci .
-          docker run --rm --platform linux/amd64 -e TARGET \
-            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/work" -w /work survive-ci \
+          docker run --rm --pull=never --platform linux/amd64 -e TARGET \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/work" -w /work "$IMAGE" \
             bash -euc 'python3 tools/ci.py test && python3 tools/ci.py package "$TARGET"'
 
       - name: Launch the packaged web client in Chrome

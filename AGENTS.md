@@ -24,7 +24,7 @@ python3 -m unittest discover -s tests -p "test_*.py"   # Python tests only, no G
 
 - Packages are written to `dist/<target>/`.
 - Godot can print `ERROR:` lines and still exit with status 0. `tools/ci.py` treats any `ERROR:` line as a failure, so don't bypass it with a bare `godot` command when checking work.
-- Each target has a workflow in `.github/workflows/`, and all of them call `package.yml`. `.github/actions/setup-godot/install.py` installs the engine for CI and for the dev containers.
+- Each target has a workflow in `.github/workflows/`. Linux, web and SteamOS go through `devcontainer.yml` before calling `package.yml`. Keep the input paths in `.github/actions/devcontainer/image.sh` in sync with the Dockerfile's build context. The shared installer is `.github/actions/setup-godot/install.py`.
 
 ## Android previews for feedback
 
