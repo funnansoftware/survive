@@ -101,6 +101,8 @@ func _run() -> void:
 	field.queue_free()
 	await process_frame
 	await preload("res://tests/camp.gd").run(self, check)
+	await preload("res://tests/detection.gd").run(self, check)
+	await preload("res://tests/daylight.gd").run(self, check)
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
 

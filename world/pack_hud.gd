@@ -17,6 +17,7 @@ const Settings := preload("res://world/settings.gd")
 const FighterSheet := preload("res://world/fighter_sheet.gd")
 const Portraits := preload("res://world/party_portraits.gd")
 const CampHUD := preload("res://world/camp_hud.gd")
+const TimeHUD := preload("res://world/time_hud.gd")
 const BattleHUD := preload("res://world/encounter_hud.gd")
 const FIGHTER_ICONS := preload("res://art/ui/fighter.png")
 const SETTINGS_ICONS := preload("res://art/ui/settings.png")
@@ -123,6 +124,8 @@ var _seconds := 0.0
 var _back_quits := true
 var _pickups: Array[Pickup] = []
 var _frames: Array[StyleBoxTexture] = []
+var _clock_minute := -1
+var _clock_hint := ""
 
 
 func setup(gathering: Gathering, controls, field_encounter, camp) -> void:
@@ -180,6 +183,8 @@ func _collected(item: int, amount: int, feet: Vector2) -> void:
 	var screen := _field.get_global_transform_with_canvas() * feet
 	var x := get_viewport_rect().size.x - screen.x if left_handed else screen.x
 	var under_controls := (not _field.repaired and x < GOAL.end.x + 18) or x > get_viewport_rect().size.x - 64
+	var clock := _clock_rect().grow(18)
+	under_controls = under_controls or (screen.x >= clock.position.x and screen.x < clock.end.x)
 	var headroom := 44 + RISE + 10 + (GOAL.end.y if under_controls else 0.0)
 	var offset := -44 if screen.y >= headroom else 54
 	_pickups.append(Pickup.new(item, amount, feet + Vector2(0, offset)))
@@ -187,6 +192,13 @@ func _collected(item: int, amount: int, feet: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	if _field and not open and not encounter.active:
+		var minute := floori(encounter.get_parent().daylight.hour * 60.0)
+		var hint := TimeHUD.sneak_hint(encounter) if encounter.sneaking and campsite.camp.resting <= 0 else ""
+		if _clock_minute != minute or _clock_hint != hint:
+			_clock_minute = minute
+			_clock_hint = hint
+			queue_redraw()
 	if not _pickups.is_empty():
 		for pickup in _pickups:
 			pickup.age += delta
@@ -203,6 +215,18 @@ func _goal_rect() -> Rect2:
 	if left_handed:
 		return Rect2(Vector2(get_viewport_rect().size.x - GOAL.end.x, GOAL.position.y), GOAL.size)
 	return GOAL
+
+
+func _clock_rect() -> Rect2:
+	var width := get_viewport_rect().size.x
+	var size := Vector2(78, GOAL.size.y)
+	var x := floorf((width - size.x) / 2)
+	if not _field.repaired:
+		# On narrow phones leave room for both sets of thorns.
+		x = maxf(x, GOAL.end.x + 16)
+	if left_handed:
+		x = width - size.x - x
+	return Rect2(Vector2(x, GOAL.position.y), size)
 
 
 func _corner_button(y: float) -> Rect2:
@@ -375,6 +399,8 @@ func _tap(point: Vector2) -> bool:
 		toggle(Menu.SETTINGS)
 	elif _bag_button().grow(2).has_point(point):
 		toggle()
+	elif _clock_rect().grow(8).has_point(point):
+		return true
 	elif not _field.repaired and _goal_rect().has_point(point):
 		var recipe := _field.fence_recipe()
 		if _field.pack.has_materials(recipe):
@@ -703,8 +729,8 @@ func _draw() -> void:
 		_draw_menu()
 		return
 	if campsite.camp.resting > 0 and campsite.camp._long_rest:
-		var shade := sin(PI * campsite.camp.resting / 1.6)
-		draw_rect(get_viewport_rect(), Color(0.035, 0.055, 0.14, shade * 0.76))
+		var shade := sin(PI * campsite.camp.resting / campsite.camp.REST_DURATION)
+		draw_rect(get_viewport_rect(), Color(0.035, 0.055, 0.14, shade * 0.32))
 	for i in encounter.party.size():
 		Portraits.draw(self, _portrait(i), encounter.party[i])
 	battle.draw_rolls()
@@ -716,6 +742,7 @@ func _draw() -> void:
 		_draw_pickups()
 	if not _field.repaired:
 		_draw_goal()
+	TimeHUD.draw(self, _clock_rect(), _clock_hint)
 	_draw_corner(_settings_button(), true)
 	_draw_corner(_bag_button(), false)
 	_draw_sneak()
@@ -723,7 +750,7 @@ func _draw() -> void:
 		var alpha := smoothstep(0.0, 0.4, encounter.notice_time)
 		var notice: String = encounter.notice
 		if encounter.fighter_dice.rolling and encounter.sneaking:
-			notice = "Stealth    DC %d" % encounter.STEALTH_DC
+			notice = "Stealth    DC %d" % encounter.last_stealth_dc
 		var width := FONT.get_string_size(notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		var y := 65 if _seconds > 0 or encounter.fighter_dice.visible else 72
 		var baseline := Vector2(floorf((get_viewport_rect().size.x - width) / 2), y)

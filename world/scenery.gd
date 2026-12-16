@@ -49,6 +49,8 @@ const SPARSE := [
 	Vector2(996,171), Vector2(1173,246), Vector2(150,534), Vector2(331,762),
 	Vector2(1060,535), Vector2(1039,728), Vector2(1340,662), Vector2(1305,291),
 ]
+const LAMP_CENTER := Vector2(17, -15)
+const LAMP_RADIUS := Vector2i(62, 53)
 const LANTERNS := [
 	Vector2(629,389), Vector2(1120,403), Vector2(542,163),
 	Vector2(263,430), Vector2(722,630), Vector2(1207,720), Vector2(139,769),
@@ -71,6 +73,7 @@ var west_fence: Sprite2D
 var _wind := ShaderMaterial.new()
 var _canopy := ShaderMaterial.new()
 var _lights: Array[Sprite2D] = []
+var _pools: Array[PointLight2D] = []
 var _player: Node2D
 var _actors: Node2D
 var _mirrors: Node2D
@@ -89,6 +92,10 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial,
 	var glow := _radial(Color("ff981da0"), 0.0)
 	var additive := CanvasItemMaterial.new()
 	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	additive.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	var light := _radial(Color("ffb964"), 0.16)
+	light.width = 2 * LAMP_RADIUS.x
+	light.height = 2 * LAMP_RADIUS.y
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 347
 	_canopy.shader = preload("res://world/canopy.gdshader")
@@ -128,7 +135,19 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial,
 		halo.position = Vector2(19, -33)
 		lamp.add_child(halo)
 		_lights.append(halo)
+		var pool := PointLight2D.new()
+		pool.position = LAMP_CENTER
+		pool.texture = light
+		pool.height = 50.0
+		lamp.add_child(pool)
+		_pools.append(pool)
 	_grow_plants(rng, water, mud)
+
+
+func set_lamps(strength: float) -> void:
+	for pool in _pools:
+		pool.enabled = strength > 0
+		pool.energy = strength * 1.45
 
 
 func _grow_plants(rng: RandomNumberGenerator, water: Image, mud: Image) -> void:

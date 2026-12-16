@@ -75,7 +75,7 @@ Approach a fire and tap it or **Rest**. The normal interaction also works when t
 
 ### Continuing a game
 
-The game automatically resumes the field on this device. The save includes the Fighter's position, health, equipment and pack, changes to plants and trees, dropped supplies, the fence, placed fires and the boar's condition. Closing mid-fight returns to the most recent completed decision, with the same initiative, remaining movement, actions and dice state. An interrupted animation may roll back to the preceding checkpoint.
+The game automatically resumes the field on this device. The save includes the day and time, the Fighter's position, health, equipment and pack, changes to plants and trees, dropped supplies, the fence, placed fires and the boar's condition. Closing mid-fight returns to the most recent completed decision, with the same initiative, remaining movement, actions and dice state. An interrupted animation may roll back to the preceding checkpoint.
 
 Two alternating local checkpoints (`user://field.sav` and `user://field.sav.bak`) keep the previous state available if the latest write is interrupted. Progress is local to the app installation or browser profile. On the web, allow site storage. In **Settings**, choose **New game** (N or controller Y) and confirm **Erase and restart** to reset the field and Fighter. Volume, handedness and palette are preserved.
 
@@ -91,11 +91,23 @@ Tap the framed portrait on the left to inspect your level 1 Fighter. At full hea
 
 **Guide** has quick controls and the SRD credit.
 
-### Sneaking past the boar
+### Daylight and sneaking past the boar
 
-Walk west from the crossroads. The boar faces east along the road. Tap the eye above the backpack to crouch and move at 55% speed. The shaded red cone shows where the boar can see your feet. Trunks, posts and fence rails block its view. Approach from behind or skirt the cone to avoid detection.
+A fresh field starts at 14:00 on Day 1. Older saves also start at that time. The clock advances one game minute per second of exploration. Dawn lasts from 05:00 to 07:00 and dusk from 18:00 to 20:00. The rest menu previews your wake time. If you close the game during the rest animation, you wake up with the rest completed.
 
-While sneaking, entering the cone automatically rolls Dexterity (Stealth) once. Your Fighter rolls 1d20 + 4 against DC 15. Meet or beat 15 and you stay hidden until you leave the cone or stand up. The next crossing requires a new check. A failed roll, walking into view or standing up in sight starts initiative right there on the field. You can also tap the nearby boar to engage voluntarily.
+Head west from the crossroads. Tap the eye above the backpack to crouch and move at 55% speed. The clock shows the cover at your feet and the difficulty if detected there. The colored areas show where the boar can detect you. Trunks, posts and fence rails block its view.
+
+| Sneak overlay | Check | Where it applies |
+| --- | --- | --- |
+| Red | DC 15 | Open daylight and the bright centers of campfires and lanterns |
+| Amber | DC 10 | Moving tree shade, tall grass, cattails, twilight and the fringes of lights |
+| Blue | DC 9 | In darkness the boar can hear you within 32 pixels in any unobstructed direction |
+
+Beyond the blue circle, darkness hides you from the boar. Stepping into light can reveal you. Chopping a tree or harvesting reeds removes their cover. Multiple sources of cover give the same benefit as one.
+
+Entering a colored area while sneaking rolls Dexterity (Stealth), 1d20 + 4. The same roll follows you through the cone. A total of 12 keeps you hidden in amber, but crossing into red alerts the boar. A fresh approach gives you a new roll. Walking or standing up in a colored area triggers combat. Tap a nearby boar to engage voluntarily.
+
+Survive adapts the SRD's reduced sight-based Perception in dim light and moderate foliage to its automatic crossing check. The colored areas, difficulty thresholds and hearing radius are game rules.
 
 Dice tumble above the character making the roll. Each face shows the natural roll before modifiers. Both characters roll initiative together. With Advantage or Disadvantage, the game dims the discarded d20. A hit also shows the damage dice, including extra dice for a charge or critical hit. Second Wind shows the d10 even if the Fighter needs fewer hit points than the roll grants.
 
@@ -113,7 +125,7 @@ The action bar shows the round, remaining movement and a hint. During a roll, th
 - Tap the boar or **Attack** to approach and attack if you have enough movement. A hit applies the equipped weapon's mastery. **Dodge** or **Flee** also spends your action. Leaving the boar's reach by moving normally can provoke an opportunity attack. Confirm that move a second time.
 - **Wind** uses a bonus action and one of two Second Wind uses. Heal up to 1d10 + 1 HP, then take your regular action if you still have it.
 - **End turn** lets the boar pursue you. A straight 20-foot charge can knock you prone. You automatically spend half your speed getting up on your turn. At 6 HP or fewer, the boar gains Advantage on attacks. The roll display shows the chosen d20, modifier, total and result. “adv” and “dis” mark Advantage and Disadvantage.
-- **Flee** returns control where you stand. Leave the cone before the boar can spot you again. The boar keeps its position and wounds. If defeated, you recover at the crossroads with your pack. A fallen boar stays on the ground even after you exit and return.
+- **Flee** returns control where you stand. Leave the cone and hearing range before the boar can detect you again. The boar keeps its position and wounds. If defeated, you recover at the crossroads with your pack. A fallen boar stays on the ground even after you exit and return.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |

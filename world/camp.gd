@@ -7,6 +7,7 @@ const REACH := 44.0
 const BUILD_RANGE := 64.0
 const FOOTPRINT := Vector2(24, 8)
 const SECONDS_PER_HOUR := 60.0
+const REST_DURATION := 1.6
 
 var _field: Node2D
 var _sites: Array[Vector2]
@@ -116,6 +117,7 @@ func spawn(point: Vector2) -> void:
 	fire.add_child(base)
 	_field.get_node("Actors").add_child(fire)
 	_sites.append(point)
+	_field.daylight.refresh()
 	_last_feet = Vector2.INF
 
 
@@ -158,7 +160,8 @@ func rest(long_rest: bool, use_die: bool) -> bool:
 	_field.controls._release()
 	_field.save.request()
 	_long_rest = long_rest
-	resting = 1.6
+	resting = REST_DURATION
+	_field.daylight.begin_rest(fight.rules.LONG_REST_HOURS if long_rest else fight.rules.SHORT_REST_HOURS)
 	fight.notice_time = 0
 	if result.roll:
 		fight.fighter_dice.toss(fight.rules.HIT_DIE, [result.roll])
@@ -180,17 +183,20 @@ func advance(delta: float) -> void:
 	if resting > 0.0:
 		var before := resting
 		resting = maxf(0.0, resting - delta)
+		_field.daylight.animate_rest(1.0 - resting / REST_DURATION)
 		if before > 1.1 and resting <= 1.1:
 			_audio.cue("heal")
 			_field.encounter._notify(_rest_result, Color("baff9a"))
 		_field.hud.queue_redraw()
 	elif not _field.hud.open and not _field.encounter.active:
-		_field.encounter.rules.advance_hours(delta / SECONDS_PER_HOUR)
+		var hours := delta / SECONDS_PER_HOUR
+		_field.encounter.rules.advance_hours(hours)
+		_field.daylight.advance(hours)
 
 
 func pose() -> void:
 	var direction: Vector2 = nearest - _field.player.position
-	var progress := 1.0 - resting / 1.6
+	var progress := 1.0 - resting / REST_DURATION
 	for actor in [_field.hero, _field.reflection]:
 		if _long_rest:
 			actor.gather(direction, smoothstep(0.0, 0.35, progress) * 0.5 + smoothstep(0.7, 1.0, progress) * 0.5)

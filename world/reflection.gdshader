@@ -1,5 +1,4 @@
 shader_type canvas_item;
-render_mode unshaded;
 
 uniform sampler2D water : filter_nearest, repeat_disable;
 varying vec2 world;

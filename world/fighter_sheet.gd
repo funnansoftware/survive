@@ -9,8 +9,8 @@ const TAB_GAP := 4
 const ABILITY_NAMES := ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"]
 const ABILITY_SIZE := Vector2(31, 62)
 const TIPS := [
-	"West road. Tap the eye to sneak.",
-	"Red cone? Roll Stealth vs DC 15.",
+	"Tap the eye to sneak west.",
+	"Red DC 15. Amber 10. Blue 9.",
 	"Tap a tile to move or a foe to fight.",
 	"Wind heals. Flee to break away.",
 ]

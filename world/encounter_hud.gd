@@ -130,7 +130,7 @@ func _status(area: Rect2) -> void:
 	if encounter.preparing or encounter.show_result:
 		var line := encounter.log_line
 		if encounter.preparing and encounter.fighter_dice.rolling and not encounter.boar_dice.rolling:
-			line = "Stealth    DC %d" % Encounter.STEALTH_DC
+			line = "Stealth    DC %d" % encounter.last_stealth_dc
 		_middle(row, line, hud._colors.body)
 		return
 	var hint := encounter.hint

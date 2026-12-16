@@ -1,5 +1,7 @@
 extends Node2D
 ## Origin at the center of the stone ring. All fires share a single animation.
+const LIGHT_CENTER := Vector2(0, -9)
+const LIGHT_RADIUS := Vector2i(80, 62)
 const FRAMES := 24
 const FPS := 12
 const PALETTE := {
@@ -145,15 +147,17 @@ func _ready() -> void:
 	if not _ring:
 		_ring = _paint(RING)
 		_flame = _flame_sheet()
-		_glow = _radial(160, 124, 0.42, [Color("ffb34a"), Color("95420c"), Color.BLACK])
+		_glow = _radial(LIGHT_RADIUS.x * 2, LIGHT_RADIUS.y * 2, 0.48,
+			[Color("ffb34a"), Color("ad5720"), Color.BLACK])
 		_soft = _radial(40, 40, 0.58, [Color.WHITE, Color("ffffffb0"), Color("ffffff00")])
 	_age = fposmod(position.x * 0.17 + position.y * 0.31, 2.0)
 	# Light the surrounding sprites without washing out the fire's own palette.
-	light_mask = 0
+	material = CanvasItemMaterial.new()
+	material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_light = PointLight2D.new()
 	_light.enabled = not preview
 	_light.texture = _glow
-	_light.position = Vector2(0, -9)
+	_light.position = LIGHT_CENTER
 	_light.height = 50.0
 	add_child(_light)
 

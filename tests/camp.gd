@@ -20,6 +20,8 @@ static func _legacy_save(tree, path: String, check: Callable) -> void:
 	if copied != OK:
 		return
 	var field = _open(tree, path)
+	check.call(field.daylight.hour == 14.0 and field.daylight.day == 1,
+		"Checkpoints from before the day cycle start in the first afternoon.")
 	var fight = field.encounter
 	var gathering = field.gathering
 	check.call(gathering.pack.equipped == Item.AXE and fight.rules.wielding_axe

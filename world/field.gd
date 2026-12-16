@@ -1,5 +1,6 @@
 extends Node2D
 ## All coordinates are world pixels. The player's origin is between the boots.
+const Daylight := preload("res://world/daylight.gd")
 const Camp := preload("res://world/camp.gd")
 const FieldSave := preload("res://world/field_save.gd")
 const Hero := preload("res://actors/hero.gd")
@@ -26,6 +27,7 @@ var distance := 0.0
 var elapsed := 0.0
 var follow_position: Vector2
 var closing := false
+var daylight: Daylight
 var camp: Camp
 var save: FieldSave
 var save_path := "" if OS.has_environment("SURVIVE_CI_SMOKE") else "user://field.sav"
@@ -47,6 +49,7 @@ func _ready() -> void:
 	hud.settings.levels_changed.connect($Audio.set_levels)
 	controls.interact_requested.connect(_interact)
 	gathering.setup($Actors, $Scenery, $Audio, size)
+	daylight = Daylight.new(self)
 	camp = Camp.new(self)
 	save = FieldSave.new(self, save_path)
 	hud.setup(gathering, controls, encounter, camp)

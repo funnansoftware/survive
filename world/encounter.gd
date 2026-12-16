@@ -7,13 +7,16 @@ const Boar := preload("res://actors/boar.gd")
 const Hero := preload("res://actors/hero.gd")
 const RollDisplay := preload("res://world/roll_display.gd")
 const Sight := preload("res://rules/sight.gd")
+const Daylight := preload("res://world/daylight.gd")
 const CELL := 26
 const COMBAT_HEIGHT := 384
 const DEN := Vector2(432, 450)
 const SPAWN := Vector2(720, 450)
 const NO_CELL := Vector2i(-1, -1)
 const SIGHT_RANGE := 130.0
+const HEARING_RANGE := 32.0
 const STEALTH_DC := 15
+const HEARING_DC := 9
 
 enum Action { ATTACK, DODGE, WIND, END, FLEE }
 
@@ -35,7 +38,9 @@ var preparing := false
 var fighter_dice := RollDisplay.new()
 var boar_dice := RollDisplay.new()
 var sneaking := false
+var last_stealth_dc := STEALTH_DC
 var sight := Sight.new(SIGHT_RANGE, deg_to_rad(38.0))
+var _hearing := Sight.new(HEARING_RANGE, PI)
 var notice := ""
 var notice_color := Color.WHITE
 var notice_time := 0.0
@@ -63,7 +68,7 @@ var _reflection := Boar.new()
 var _back_quits := true
 var _facing := Vector2.RIGHT
 var _origin := Vector2.ZERO
-var _hidden := false
+var _stealth_total := 0
 var _disengaged := false
 var _fence_repaired := false
 var _obstacles: Array[Rect2] = []
@@ -82,6 +87,8 @@ var _warning := NO_CELL
 
 func setup(field, mirror: ShaderMaterial) -> void:
 	_field = field
+	material = ShaderMaterial.new()
+	material.shader = preload("res://world/perception.gdshader")
 	_player = field.player
 	_audio = field.get_node("Audio")
 	_animal.position = DEN
@@ -109,7 +116,8 @@ func can_snapshot() -> bool:
 
 func snapshot() -> Dictionary:
 	return {
-		player=_player.position, view=_field.hero._view, sneaking=sneaking, hidden=_hidden,
+		player=_player.position, view=_field.hero._view, sneaking=sneaking,
+		hidden=_stealth_total > 0, stealth_total=_stealth_total,
 		disengaged=_disengaged, boar=_animal.position, facing=_facing, boar_hp=rules.boar_hp,
 		hp=rules.hp, winds=rules.winds, hit_dice=rules.hit_dice,
 		hours_until_long_rest=rules.hours_until_long_rest,
@@ -127,6 +135,15 @@ func valid_snapshot(data: Dictionary) -> bool:
 			return false
 	for key in ["sneaking", "hidden", "disengaged"]:
 		if not data.get(key) is bool:
+			return false
+	if data.has("stealth_total"):
+		var total = data.stealth_total
+		if not total is int:
+			return false
+		if data.hidden:
+			if total < HEARING_DC or total > 20 + Fighter.skill_bonus("Stealth"):
+				return false
+		elif total != 0:
 			return false
 	if not data.get("facing") is Vector2 or data.facing not in [Vector2.LEFT, Vector2.RIGHT]:
 		return false
@@ -158,7 +175,8 @@ func restore(data: Dictionary) -> void:
 	_animal.position = data.boar
 	_facing = data.facing
 	sneaking = data.sneaking
-	_hidden = data.hidden
+	# Earlier saves only recorded whether the original DC 15 was met.
+	_stealth_total = data.get("stealth_total", STEALTH_DC if data.hidden else 0)
 	_disengaged = data.disengaged
 	rules.hp = data.hp
 	rules.boar_hp = data.boar_hp
@@ -239,6 +257,7 @@ func _update_sight() -> void:
 		var barriers := _campfires if body.is_in_group("campfire") else _obstacles
 		barriers.append(Rect2(hit.global_position - shape.size / 2, shape.size))
 	sight.update(_animal.position, Vector2.ZERO if cleared else _facing, _obstacles)
+	_hearing.update(_animal.position, Vector2.ZERO if cleared else _facing, _obstacles)
 	queue_redraw()
 
 
@@ -287,10 +306,38 @@ func toggle_sneak() -> void:
 	if active or _field.hud.open or _field.gathering.busy:
 		return
 	sneaking = not sneaking
-	_hidden = false
+	_stealth_total = 0
 	_notify("Sneaking" if sneaking else "Walking")
 	queue_redraw()
 	_watch()
+
+
+func stealth_dc() -> int:
+	return stealth_dc_at(_player.position)
+
+
+# Risk for a given exposure. The cone separately limits which points are seen.
+func stealth_dc_at(point: Vector2) -> int:
+	match _field.daylight.exposure_at(point):
+		Daylight.Exposure.DARK:
+			if _animal.position.distance_squared_to(point) > HEARING_RANGE * HEARING_RANGE:
+				return 0
+			return 0 if Sight.obstructed(_animal.position, point, _obstacles) else HEARING_DC
+		Daylight.Exposure.SHADE, Daylight.Exposure.GRASS, Daylight.Exposure.DIM:
+			return STEALTH_DC - 5
+		_:
+			return STEALTH_DC
+
+
+# A dark stretch within the cone (DC 0) continues a crossing. Only leaving
+# both the cone and hearing range entirely (-1) rearms the next check.
+func _crossing_dc() -> int:
+	if sight.contains(_player.position):
+		return stealth_dc()
+	if _animal.position.distance_squared_to(_player.position) <= HEARING_RANGE * HEARING_RANGE:
+		if stealth_dc() == HEARING_DC:
+			return HEARING_DC
+	return -1
 
 
 func _watch() -> void:
@@ -298,26 +345,34 @@ func _watch() -> void:
 		_update_sight()
 	if cleared:
 		return
-	if not sight.contains(_player.position):
-		_hidden = false
+	var dc := _crossing_dc()
+	if dc < 0:
+		_stealth_total = 0
 		_disengaged = false
 		return
-	# A successful roll covers this entire crossing. Leaving sight rearms it.
-	if _hidden or _disengaged:
+	if dc == 0 or _disengaged:
+		return
+	# Reuse one result through changes in cover, even if the light gets worse.
+	if _stealth_total > 0:
+		if _stealth_total < dc:
+			last_stealth_dc = dc
+			_start_fight("Stealth  %d   DC %d" % [_stealth_total, dc])
 		return
 	if sneaking:
-		var roll := rules.check("Stealth", STEALTH_DC)
+		last_stealth_dc = dc
+		var roll := rules.check("Stealth", dc)
 		fighter_dice.toss(20, roll.rolls)
-		var check := "Stealth  %d + %d = %d   DC %d" % [roll.roll, roll.bonus, roll.total, STEALTH_DC]
+		var check := "Stealth  %d + %d = %d   DC %d" % [roll.roll, roll.bonus, roll.total, dc]
 		_audio.cue("roll")
 		if roll.success:
-			_hidden = true
+			_stealth_total = roll.total
+			_field.save.request()
 			_notify(check + "   Hidden", Color("baff9a"))
 			return
 		_start_fight(check)
 	else:
 		_audio.cue("tracks")
-		_start_fight("The boar sees you")
+		_start_fight("The boar hears you" if dc == HEARING_DC else "The boar sees you")
 
 
 func try_engage(screen := Vector2.INF) -> bool:
@@ -435,7 +490,7 @@ func _enter_board() -> void:
 	_back_quits = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false
 	sneaking = false
-	_hidden = false
+	_stealth_total = 0
 	notice_time = 0
 	_warning = NO_CELL
 	cursor = NO_CELL
@@ -679,7 +734,7 @@ func _leave() -> void:
 	# Resume at the last position. Allow an exit before the boar can engage again.
 	if not cleared:
 		_update_sight()
-		_disengaged = sight.contains(_player.position)
+		_disengaged = _crossing_dc() >= 0
 	rules.sapped = false
 	rules.vexed = false
 	rules.prone = false
@@ -702,8 +757,11 @@ func _notification(what: int) -> void:
 
 
 func _draw() -> void:
+	var preview := sneaking and not active and not cleared
+	material.set_shader_parameter("preview", preview)
 	if not active:
-		if sneaking and not cleared and sight.polygon.size() >= 3:
+		if preview and sight.polygon.size() >= 3:
+			material.set_shader_parameter("exposure", _field.daylight.preview())
 			var cone := sight.polygon.duplicate()
 			var colors := PackedColorArray()
 			for vertex in cone:
@@ -712,6 +770,13 @@ func _draw() -> void:
 			draw_polygon(cone, colors)
 			cone.append(cone[0])
 			draw_polyline(cone, Color("ff706296"), 1.0)
+			if _hearing.polygon.size() > 3:
+				# A full sweep has no radial edges. Omit the center and
+				# repeated endpoint when triangulating the perimeter.
+				var ring := _hearing.polygon.slice(1, _hearing.polygon.size() - 1)
+				draw_colored_polygon(ring, Color("7fafff40"))
+				ring.append(ring[0])
+				draw_polyline(ring, Color("adcffff0"), 1.0)
 		return
 	for y in Grid.SIZE.y:
 		for x in Grid.SIZE.x:

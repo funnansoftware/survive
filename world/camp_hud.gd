@@ -6,39 +6,8 @@ const Pack := Camp.Pack
 const DICE := preload("res://world/roll_display.gd")
 const Fighter := preload("res://rules/fighter.gd")
 const DIM := Color("a5a59a")
-const SUN := [
-	".......o.......",
-	"...o...y...o...",
-	"....y.....y....",
-	"......ooo......",
-	".o..ooyyyoo..o.",
-	"..y.oywwwyo.y..",
-	"...oywwwywyo...",
-	"oy.oywwyyyyo.yo",
-	"...oywyyyoyo...",
-	"..y.oyyyooo.y..",
-	".o..ooyoooo..o.",
-	"......ooo......",
-	"....y.....y....",
-	"...o...y...o...",
-	".......o.......",
-]
-const MOON := [
-	".....pp........",
-	"...pwwb....w...",
-	"..pwwb....pwp..",
-	".pwwwb.....w...",
-	".pwwpb.........",
-	"pwwwpb.........",
-	"pwwwppb.......p",
-	"pwwwwppb.....pw",
-	"pwwwwwppbbbbbwp",
-	".pwwwwwwppwwwp.",
-	".ppwwwwwwwwwpb.",
-	"..bppwwwwwppb..",
-	"...bbpppppbb...",
-	".....bbbbb.....",
-]
+const TimeHUD := preload("res://world/time_hud.gd")
+
 var hud: Node2D
 var camp: Camp
 var fire_recipe := false
@@ -196,7 +165,7 @@ func _prompt() -> Rect2:
 	var view: Rect2 = hud.get_viewport_rect().grow(-2)
 	var feet: Vector2 = _canvas() * hud.encounter._player.position
 	var avoid := [Rect2(feet - Vector2(18, 36), Vector2(36, 40)), hud._portrait(),
-		hud._bag_button(), hud._sneak_rect(), hud._settings_button()]
+		hud._bag_button(), hud._sneak_rect(), hud._settings_button(), hud._clock_rect().grow(8)]
 	if not hud._field.repaired:
 		avoid.append(hud._goal_rect())
 	# Prefer an overhead label, but never cover the traveller's face when
@@ -286,21 +255,13 @@ func _confirm() -> void:
 		hud.toggle()
 
 
-func _symbol(origin: Vector2, moon: bool, enabled: bool) -> void:
-	var rows := MOON if moon else SUN
-	var colors := {p=Color("adbef7"), w=Color("fffadd"), b=Color("6170b6"), o=Color("f98b33"), y=Color("ffd54c")}
-	for y in rows.size():
-		for x in rows[y].length():
-			var pixel: String = rows[y][x]
-			if pixel != ".":
-				hud.draw_rect(Rect2(origin + Vector2(x, y), Vector2.ONE), colors[pixel] if enabled else DIM)
-
-
 func draw_rest(p: Vector2) -> void:
 	var rules = hud.encounter.rules
 	var colors: Dictionary = hud._colors
+	var hour: float = hud.encounter.get_parent().daylight.hour
 	Fire.draw_icon(hud, Rect2(p + Vector2(15, 12), Vector2(16, 16)))
 	hud._panel_text(p + Vector2(38, 14), "Rest by the fire", colors.heading)
+	hud._panel_text(p + Vector2(144, 14), TimeHUD.time_text(hour), colors.body)
 	for y in [35, 78]:
 		hud.draw_rect(Rect2(p + Vector2(15, y), Vector2(186, 1)), colors.line)
 	hud._fighter_icon(0, p + Vector2(28, 57))
@@ -325,11 +286,13 @@ func draw_rest(p: Vector2) -> void:
 				label = "Health full" if rules.hp == Fighter.MAX_HP else "No Hit Die left"
 			hud._text(r.position + Vector2(34, 12), label, hud.PAPER if enabled else DIM)
 			continue
-		_symbol(r.position + Vector2(12, 14), i == 2, enabled)
+		var hours := Fighter.SHORT_REST_HOURS if i == 0 else Fighter.LONG_REST_HOURS
+		var wake := hour + hours
+		TimeHUD.symbol(hud, r.position + Vector2(12, 14), wake, Color.WHITE if enabled else DIM)
 		var name := "Short Rest" if i == 0 else "Long Rest"
-		var time := "1 hour" if i == 0 else "8 hours"
-		hud._text(r.position + Vector2(35, 9), name, colors.accent if enabled else DIM)
-		hud._text(r.position + Vector2(131, 9), time, hud.PAPER if enabled else DIM)
+		hud._text(r.position + Vector2(35, 9), "%s  •  %dh" % [name, hours], colors.accent if enabled else DIM)
+		if enabled:
+			hud._text(r.position + Vector2(121, 9), "Wake " + TimeHUD.time_text(wake))
 		var info := "Recover 1 Second Wind" if i == 0 else "Restore HP, Hit Die and Wind"
 		if not enabled:
 			var minutes := ceili(rules.hours_until_long_rest * 60.0)
