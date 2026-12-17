@@ -18,10 +18,11 @@ const FighterSheet := preload("res://world/fighter_sheet.gd")
 const Portraits := preload("res://world/party_portraits.gd")
 const CampHUD := preload("res://world/camp_hud.gd")
 const TimeHUD := preload("res://world/time_hud.gd")
+const TrailMap := preload("res://world/trail_map.gd")
 const BattleHUD := preload("res://world/encounter_hud.gd")
 const FIGHTER_ICONS := preload("res://art/ui/fighter.png")
 const SETTINGS_ICONS := preload("res://art/ui/settings.png")
-const VOLUME_LABELS := ["Master", "Rain", "Sound effects"]
+const VOLUME_LABELS := ["Master", "Ambience", "Sound effects"]
 const FREE := -1
 const MOUSE := -2
 const RISE := 38.0
@@ -69,7 +70,7 @@ const PANEL := Vector2(216, 236)
 const GOAL := Rect2(8, 8, 110, 39)
 
 enum Device { TOUCH, KEYS, PAD }
-enum Menu { NONE, PACK, SETTINGS, SHEET, PLACE, REST }
+enum Menu { NONE, PACK, SETTINGS, SHEET, PLACE, REST, MAP }
 enum Frame { PANEL, BUTTON, POCKET, SELECTED, CLOSE }
 
 class Pickup:
@@ -185,7 +186,7 @@ func _collected(item: int, amount: int, feet: Vector2) -> void:
 	# it rise from below the boots so it clears the top row of controls.
 	var screen := _field.get_global_transform_with_canvas() * feet
 	var x := get_viewport_rect().size.x - screen.x if left_handed else screen.x
-	var under_controls := (not _field.repaired and x < GOAL.end.x + 18) or x > get_viewport_rect().size.x - 64
+	var under_controls := (_goal_visible() and x < GOAL.end.x + 18) or x > get_viewport_rect().size.x - 64
 	var clock := _clock_rect().grow(18)
 	under_controls = under_controls or (screen.x >= clock.position.x and screen.x < clock.end.x)
 	var headroom := 44 + RISE + 10 + (GOAL.end.y if under_controls else 0.0)
@@ -233,11 +234,16 @@ func _goal_rect() -> Rect2:
 	return GOAL
 
 
+func _goal_visible() -> bool:
+	var trail = encounter.get_parent().trail
+	return not trail.lit if trail and trail.eastern() else not _field.repaired
+
+
 func _clock_rect() -> Rect2:
 	var width := get_viewport_rect().size.x
 	var size := Vector2(78, GOAL.size.y)
 	var x := floorf((width - size.x) / 2)
-	if not _field.repaired:
+	if _goal_visible():
 		# On narrow phones leave room for both sets of thorns.
 		x = maxf(x, GOAL.end.x + 16)
 	if left_handed:
@@ -432,8 +438,12 @@ func _tap(point: Vector2) -> bool:
 	elif _bag_button().grow(2).has_point(point):
 		toggle()
 	elif _clock_rect().grow(8).has_point(point):
-		return true
-	elif not _field.repaired and _goal_rect().has_point(point):
+		toggle(Menu.MAP)
+	elif _goal_rect().has_point(point) and _goal_visible():
+		var trail = encounter.get_parent().trail
+		if trail and trail.eastern():
+			toggle(Menu.MAP)
+			return true
 		var recipe := _field.fence_recipe()
 		if _field.pack.has_materials(recipe):
 			_notify("Mend the gap by the west sign", Gathering.HAMMER)
@@ -629,6 +639,11 @@ func handle(event: InputEvent) -> bool:
 	if _menu == Menu.SHEET:
 		_sheet_input(event, key, pad, tapped)
 		return true
+	var map_key := key == KEY_T or pad == JOY_BUTTON_RIGHT_STICK
+	if _menu == Menu.MAP:
+		if map_key or key == KEY_ESCAPE or pad == JOY_BUTTON_B or (tapped and _dismiss_at(event.position)):
+			toggle()
+		return true
 	var sheet_key := key == KEY_F or pad == JOY_BUTTON_BACK
 	if not open and (sheet_key or tapped):
 		var member := 0 if sheet_key else _portrait_at(event.position)
@@ -638,6 +653,9 @@ func handle(event: InputEvent) -> bool:
 			return true
 	if not open and encounter.active:
 		battle.handle(event, key, pad, tapped)
+		return true
+	if not open and map_key:
+		toggle(Menu.MAP)
 		return true
 	if not open and (key == KEY_SHIFT or pad == JOY_BUTTON_LEFT_STICK
 			or (tapped and _sneak_rect().has_point(event.position))):
@@ -803,13 +821,20 @@ func _draw() -> void:
 	campsite.draw_prompt()
 	if not _pickups.is_empty():
 		_draw_pickups()
-	if not _field.repaired:
+	var trail = encounter.get_parent().trail
+	if trail and trail.eastern():
+		if not trail.lit:
+			trail.draw_goal(self)
+	elif not _field.repaired:
 		_draw_goal()
 	TimeHUD.draw(self, _clock_rect(), _clock_hint)
+	TrailMap.draw_compass(self, _clock_rect(), _clock_hint)
 	Portraits.draw_food(self, _portrait(0), encounter.rules)
 	_draw_corner(_settings_button(), true)
 	_draw_corner(_bag_button(), false)
 	_draw_sneak()
+	if trail:
+		trail.draw_overlay(self)
 	if encounter.notice_time > 0:
 		var alpha := smoothstep(0.0, 0.4, encounter.notice_time)
 		var notice: String = encounter.notice
@@ -918,6 +943,8 @@ func _draw_menu() -> void:
 		FighterSheet.draw(self, encounter.party[sheet_member], sheet_page)
 	elif _menu == Menu.REST:
 		campsite.draw_rest(p)
+	elif _menu == Menu.MAP:
+		TrailMap.draw(self, p)
 	else:
 		_draw_pack(p)
 

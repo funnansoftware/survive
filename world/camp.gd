@@ -45,13 +45,19 @@ func valid_sites(sites: Array) -> bool:
 
 
 func _blocked(point: Vector2) -> bool:
-	return Sight.obstructed(_field.player.position, point, _field.encounter._obstacles)
+	var obstacles: Array[Rect2] = _field.encounter._obstacles
+	if point == _field.trail.HEARTH:
+		# The monument itself blocks sight past it, never access to its own fire.
+		obstacles = obstacles.filter(func(rect: Rect2): return not rect.has_point(point))
+	return Sight.obstructed(_field.player.position, point, obstacles)
 
 
 func site_error(point: Vector2) -> String:
 	var feet: Vector2 = _field.player.position
 	if not point.is_finite() or not _inside_map(point):
 		return "Stay inside the field"
+	if _field.trail.reserved(point):
+		return "Leave the crossing and beacon clear"
 	if feet.distance_to(point) > BUILD_RANGE:
 		return "Choose a closer spot"
 	if feet.distance_to(point) < 22 or _field.encounter.SPAWN.distance_to(point) < 21:
@@ -122,21 +128,25 @@ func spawn(point: Vector2) -> void:
 	_last_feet = Vector2.INF
 
 
-func update_nearest() -> void:
+func update_nearest(force := false) -> void:
 	var feet: Vector2 = _field.player.position
 	var barriers: int = _field.encounter._obstacles.size()
-	if feet == _last_feet and barriers == _barriers:
+	if not force and feet == _last_feet and barriers == _barriers:
 		return
 	_last_feet = feet
 	_barriers = barriers
 	var best := REACH
 	nearest = Vector2.INF
-	for point in _sites:
+	var fires := _sites
+	if _field.trail.lit:
+		fires = _sites.duplicate()
+		fires.append(_field.trail.HEARTH)
+	for point in fires:
 		var distance := feet.distance_to(point)
 		if distance <= best and not _blocked(point):
 			best = distance
 			nearest = point
-	_audio.update_campfire(feet, _sites)
+	_audio.update_campfire(feet, fires)
 	_field.hud.queue_redraw()
 
 
@@ -223,7 +233,7 @@ func rest(long_rest: bool, use_die: bool) -> bool:
 
 
 func advance(delta: float) -> void:
-	if not _sites.is_empty():
+	if not _sites.is_empty() or _field.trail.lit:
 		update_nearest()
 	if resting > 0.0:
 		var before := resting

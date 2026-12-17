@@ -39,6 +39,8 @@ func setup(mask: Texture2D) -> void:
 
 
 func is_wet(point: Vector2) -> bool:
+	if get_parent().trail.on_deck(point):
+		return false
 	return Rect2(Vector2.ZERO, _water.get_size()).has_point(point) and _water.get_pixel(
 		floori(point.x), floori(point.y)).r > 0.5
 

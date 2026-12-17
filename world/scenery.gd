@@ -2,12 +2,16 @@ extends Node2D
 
 signal tree_felled
 
-const TREES := [
+const Regions := preload("res://world/regions.gd")
+const WEST_TREES := [
 	preload("res://art/grove/tree1.png"),
 	preload("res://art/grove/tree2.png"),
 	preload("res://art/grove/tree3.png"),
 	preload("res://art/grove/tree4.png"),
 ]
+const FIRS := [preload("res://art/grove/fir1.png"), preload("res://art/grove/fir2.png")]
+const WILLOWS := [preload("res://art/grove/willow1.png"), preload("res://art/grove/willow2.png")]
+const TREES := WEST_TREES + FIRS + WILLOWS
 const BUSHES := [preload("res://art/grove/bush1.png"), preload("res://art/grove/bush2.png")]
 const FENCES := [
 	preload("res://art/field/rail0.png"),
@@ -26,7 +30,7 @@ const GRASS := [
 	preload("res://art/field/tall2.png")
 ]
 # Trunk positions leave the wheel ruts and the center of the crossroads open.
-const GROVE := [
+const WEST_GROVE := [
 	Vector2(522,409), Vector2(464,388), Vector2(560,357), Vector2(602,322),
 	Vector2(849,367), Vector2(895,325), Vector2(992,341),
 	Vector2(937,581), Vector2(983,566), Vector2(900,631), Vector2(546,671),
@@ -42,6 +46,31 @@ const GROVE := [
 	Vector2(1073,815), Vector2(1340,662), Vector2(1393,585), Vector2(1277,569),
 	Vector2(1251,520), Vector2(1379,490), Vector2(1305,291), Vector2(1380,245),
 ]
+# Fixed roots give every cut and stump a stable identity across saves.
+const FIR_ROOTS := [
+	Vector2(1468,124), Vector2(1510,153), Vector2(1550,122), Vector2(1751,154),
+	Vector2(1778,117), Vector2(1817,157), Vector2(1921,118), Vector2(1953,164),
+	Vector2(2019,127), Vector2(2112,217), Vector2(2168,236), Vector2(1460,228),
+	Vector2(1540,242), Vector2(1625,262), Vector2(1665,281), Vector2(1697,209),
+	Vector2(1705,307), Vector2(1720,356), Vector2(1795,310), Vector2(1832,366),
+	Vector2(1880,424), Vector2(1892,350), Vector2(1931,389), Vector2(1971,362),
+	Vector2(2052,310), Vector2(2092,329), Vector2(2125,368), Vector2(1488,448),
+	Vector2(1514,505), Vector2(1582,473), Vector2(1625,500), Vector2(1688,531),
+	Vector2(1734,554), Vector2(1795,585), Vector2(1847,676), Vector2(1946,595),
+	Vector2(2019,572), Vector2(2051,609), Vector2(2122,551), Vector2(1485,671),
+	Vector2(1544,646), Vector2(1554,708), Vector2(1634,780), Vector2(1682,745),
+	Vector2(1760,811), Vector2(1810,764), Vector2(1914,846), Vector2(1975,793),
+	Vector2(2015,823), Vector2(2117,704), Vector2(2161,760),
+]
+const WILLOW_ROOTS := [
+	Vector2(2242,152), Vector2(2327,184), Vector2(2478,173), Vector2(2518,156),
+	Vector2(2707,199), Vector2(2886,123), Vector2(2252,359), Vector2(2288,314),
+	Vector2(2386,270), Vector2(2583,309), Vector2(2767,309), Vector2(2881,286),
+	Vector2(2215,590), Vector2(2391,563), Vector2(2557,615), Vector2(2626,623),
+	Vector2(2910,560), Vector2(2271,786), Vector2(2343,759), Vector2(2642,767),
+	Vector2(2730,788), Vector2(2799,764),
+]
+const GROVE := WEST_GROVE + FIR_ROOTS + WILLOW_ROOTS
 # Trees that have begun shedding, mostly on the outer edges of stands.
 const SPARSE := [
 	Vector2(522,409), Vector2(849,367), Vector2(900,631), Vector2(580,620),
@@ -54,6 +83,7 @@ const LAMP_RADIUS := Vector2i(62, 53)
 const LANTERNS := [
 	Vector2(629,389), Vector2(1120,403), Vector2(542,163),
 	Vector2(263,430), Vector2(722,630), Vector2(1207,720), Vector2(139,769),
+	Vector2(1580,282), Vector2(2050,374), Vector2(2368,371), Vector2(2676,371),
 ]
 const RAILS := [
 	Vector2(574,397), Vector2(868,358), Vector2(950,524),
@@ -79,6 +109,8 @@ var _player: Node2D
 var _actors: Node2D
 var _mirrors: Node2D
 var _mirror_material: ShaderMaterial
+var _motes := Node2D.new()
+var _bloom: GradientTexture2D
 var _shadow: Texture2D
 var _clock := 0.0
 @onready var _encounter := $"../Encounter"
@@ -104,18 +136,14 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial,
 	_feet.resize(4) # Fighter plus three animals, matching the canopy shader.
 	var water := preload("res://art/field/water.png").get_image()
 	var mud := preload("res://art/field/mud.png").get_image()
-	litter.populate(GROVE, SPARSE, water, mud)
-	for point: Vector2 in GROVE:
+	litter.populate(WEST_GROVE + WILLOW_ROOTS, SPARSE, water, mud)
+	for point: Vector2 in WEST_GROVE:
 		# Keep the seeded draws stable for the surrounding bushes and grasses.
 		var style := rng.randi_range(0, 2)
 		var sparse := point in SPARSE
 		if sparse:
 			style = 3
-		var tree := _prop(TREES[style], point, Vector2(20, 10), rng.randf() < 0.3) as FieldTree
-		tree.material = _canopy
-		tree.crown_shadow = shadow(self, point + Vector2(7, -2), 35 if sparse else 47, 13)
-		trees.append(tree)
-		shadow(self, point, 22, 6)
+		_tree(WEST_TREES[style], point, rng.randf() < 0.3, sparse)
 		for side in [-1, 1]:
 			var base := point + Vector2(rng.randi_range(18, 34) * side, rng.randi_range(-12, 5))
 			_prop(BUSHES[rng.randi_range(0, 1)], base)
@@ -145,6 +173,19 @@ func populate(actors: Node2D, mirrors: Node2D, mirror_material: ShaderMaterial,
 		lamp.add_child(pool)
 		_pools.append(pool)
 	_grow_plants(rng, water, mud)
+	_grow_east(water, mud)
+	_bloom = _radial(Color("c9ff5278"), 0.08)
+	_motes.material = additive
+	add_child(_motes)
+	_motes.draw.connect(_draw_motes)
+
+
+func _tree(texture: Texture2D, point: Vector2, flipped: bool, sparse := false) -> void:
+	var tree := _prop(texture, point, Vector2(20, 10), flipped) as FieldTree
+	tree.material = _canopy
+	tree.crown_shadow = shadow(self, point + Vector2(7, -2), 35 if sparse else 47, 13)
+	trees.append(tree)
+	shadow(self, point, 22, 6)
 
 
 func set_lamps(strength: float) -> void:
@@ -166,9 +207,10 @@ func _grow_plants(rng: RandomNumberGenerator, water: Image, mud: Image) -> void:
 	_plant(REEDS[2], Vector2(763, 435))
 	_plant(REEDS[0], Vector2(777, 431))
 
-	# Reeds grow on the far banks of pools, keeping the walking surface visible.
+	# Keep the original range and draw order. Saves identify harvested
+	# cattails by position, so a wider map must never move a western plant.
 	for i in 5200:
-		var x := rng.randi_range(12, water.get_width()-13)
+		var x := rng.randi_range(12, Regions.WOOD - 13)
 		var y := rng.randi_range(22, water.get_height()-13)
 		if water.get_pixel(x, y).r > 0.5 or mud.get_pixel(x, y).r > 0.5:
 			continue
@@ -177,7 +219,7 @@ func _grow_plants(rng: RandomNumberGenerator, water: Image, mud: Image) -> void:
 
 	var meadow := preload("res://art/field/meadow.png").get_image()
 	for i in 160:
-		var cx := rng.randi_range(30, meadow.get_width()-31)
+		var cx := rng.randi_range(30, Regions.WOOD - 31)
 		var cy := rng.randi_range(24, meadow.get_height()-15)
 		for j in rng.randi_range(2, 4):
 			var x := cx + j * 12 - 18
@@ -186,9 +228,64 @@ func _grow_plants(rng: RandomNumberGenerator, water: Image, mud: Image) -> void:
 				_plant(GRASS[rng.randi_range(0, 2)], Vector2(x, y))
 
 
+func _grow_east(water: Image, mud: Image) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2718
+	for point: Vector2 in FIR_ROOTS + WILLOW_ROOTS:
+		var fir := point in FIR_ROOTS
+		var textures := FIRS if fir else WILLOWS
+		_tree(textures[rng.randi_range(0, 1)], point, rng.randf() < 0.5)
+		if rng.randf() < 0.32:
+			continue
+		var side := 1 if rng.randf() < 0.5 else -1
+		var base := point + Vector2(rng.randi_range(18, 31) * side, rng.randi_range(-10, 4))
+		if water.get_pixelv(Vector2i(base)).r > 0.5 or mud.get_pixelv(Vector2i(base)).r > 0.5:
+			continue
+		var bush := _prop(BUSHES[rng.randi_range(0, 1)], base)
+		bush.self_modulate = Color("8fc6b9") if fir else Color("b7dfbe")
+		shadow(self, base, 18, 4)
+
+	# Irregular tufts frame the winding trail without covering the ruts.
+	for point: Vector2 in [Vector2(1512,364), Vector2(1610,392), Vector2(1650,420),
+			Vector2(1741,465), Vector2(1886,535), Vector2(1961,495), Vector2(2132,448),
+			Vector2(2319,442), Vector2(2362,347), Vector2(2749,341), Vector2(2887,455)]:
+		_plant(GRASS[2], point - Vector2(11, 1))
+		_plant(GRASS[0], point + Vector2(0, 3))
+		_plant(GRASS[1], point + Vector2(12, 0))
+
+	# Gatherable reed beds on the approach to the crossing.
+	_plant(REEDS[0], Vector2(2200, 440))
+	_plant(REEDS[2], Vector2(2223, 442))
+	_plant(REEDS[1], Vector2(2235, 442))
+	_plant(REEDS[0], Vector2(2246, 442))
+
+	var meadow := preload("res://art/field/meadow.png").get_image()
+	# Cluster the reeds along banks so they part in clumps when crossed.
+	for i in 1800:
+		var x := rng.randi_range(Regions.WOOD + 20, water.get_width() - 20)
+		var y := rng.randi_range(24, water.get_height() - 16)
+		if x > 2300 and absf(y - Regions.CROSSING.y) < 45:
+			continue
+		if water.get_pixel(x, y).r > 0.5 or mud.get_pixel(x, y).r > 0.5:
+			continue
+		if water.get_pixel(x, y + 9).r > 0.5:
+			_plant(REEDS[rng.randi_range(0, 2)], Vector2(x, y))
+			if meadow.get_pixel(x + 11, y).r > 0.5:
+				_plant(REEDS[rng.randi_range(0, 2)], Vector2(x + 11, y))
+		elif i < 54 and meadow.get_pixel(x, y).r > 0.5:
+			for j in 3:
+				var at := Vector2i(x + 12 * j - 12, y + rng.randi_range(-3, 3))
+				if meadow.get_pixelv(at).r > 0.5:
+					_plant(GRASS[rng.randi_range(0, 2)], Vector2(at))
+
+
 func _plant(texture: Texture2D, point: Vector2) -> void:
 	if point.distance_squared_to(_player.position) < 28 * 28:
 		return
+	if point.x >= Regions.WOOD:
+		for tree in trees:
+			if tree.position.distance_squared_to(point) < 16 * 16:
+				return
 	for other in _plants:
 		if other.position.distance_squared_to(point) < 9 * 9:
 			return
@@ -282,6 +379,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_motes.queue_redraw()
 	for halo in _lights:
 		var phase: float = _clock + halo.get_parent().position.x
 		halo.scale = Vector2.ONE * (0.98 + 0.045 * sin(phase*4) + 0.03 * sin(phase*9))
@@ -294,3 +392,27 @@ func _process(delta: float) -> void:
 			count += 1
 	_canopy.set_shader_parameter("actor_feet", _feet)
 	_canopy.set_shader_parameter("actor_count", count)
+
+
+# Each patch owns one wandering mote, so the swarm stays anchored to the
+# landscape as the camera moves. Draw only the patches currently in view.
+func _draw_motes() -> void:
+	var hour: float = get_parent().daylight.hour
+	var evening := smoothstep(16.0, 18.0, hour) + 1.0 - smoothstep(5.0, 7.0, hour)
+	var view := (get_canvas_transform().affine_inverse() * get_viewport_rect()).grow(22)
+	for x in range(maxi(Regions.WOOD, floori(view.position.x / 60) * 60), ceili(view.end.x), 60):
+		for y in range(floori(view.position.y / 48) * 48, ceili(view.end.y), 48):
+			var bits := hash(Vector2i(x, y))
+			var origin := Vector2(x + bits % 60, y + (bits >> 8) % 48)
+			var firefly := origin.x >= Regions.FEN
+			var phase := (bits >> 16) * 0.05
+			var t := _clock * (0.65 + (bits % 41) * 0.01) + phase
+			var pulse := 0.5 + 0.5 * sin(t * 1.74)
+			var light := evening * pulse * pulse if firefly else 0.5 * (1.0 - evening) * pulse
+			if light < 0.08:
+				continue
+			var at := (origin + Vector2(13 * sin(t), 7 * cos(t * 1.43))).round()
+			if firefly:
+				_motes.draw_texture_rect(_bloom, Rect2(at - Vector2(7, 7), Vector2(15, 15)), false,
+					Color(1, 1, 1, light))
+			_motes.draw_rect(Rect2(at, Vector2.ONE), Color(1.0, 1.0, 0.63, light))

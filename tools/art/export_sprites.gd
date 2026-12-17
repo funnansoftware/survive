@@ -74,6 +74,7 @@ func _pack() -> void:
 	_write("Godot/art/actors/stealth.png", Art.new().bake_stealth().save_png_to_buffer())
 	for file in ["items.png", "broken_rail.png", "hunt.png"]:
 		_write("Godot/art/forage/" + file, FileAccess.get_file_as_bytes("res://art/forage/" + file))
+	_pack_east_road()
 	for file in ["supplies.png", "settings.png", "fighter.png", "initiative.png", "wolves.png", "dice.png", "frames.png", "vines.png", "field.png", "field.fnt"]:
 		_write("Godot/art/ui/" + file, FileAccess.get_file_as_bytes("res://art/ui/" + file))
 	_pack_themes()
@@ -145,6 +146,26 @@ func _pack() -> void:
 				name = "terrain/%s/%s_%02d_%02d" % [material, material, coord.x, coord.y]
 			var region := atlas.get_tile_texture_region(coord)
 			_write("Individual/" + name + ".png", image.get_region(region).save_png_to_buffer())
+
+
+func _pack_east_road() -> void:
+	for asset in ["grove/fir1", "grove/fir2", "grove/willow1", "grove/willow2",
+			"props/fen_sign", "props/fen_beacon", "props/fen_bridge"]:
+		var path := "art/%s.png" % asset
+		var bytes := FileAccess.get_file_as_bytes("res://" + path)
+		_write("Godot/" + path, bytes)
+		var name := "Individual/scenery/" + path.get_file()
+		match asset:
+			"props/fen_bridge":
+				var bridge := preload("res://art/props/fen_bridge.png").get_image()
+				_write(name, bridge.get_region(Rect2i(0, 0, 256, 80)).save_png_to_buffer())
+				_write("Individual/scenery/fen_bridge_broken.png", bridge.get_region(Rect2i(0, 80, 256, 80)).save_png_to_buffer())
+			"props/fen_beacon":
+				var beacon := preload("res://art/props/fen_beacon.png").get_image()
+				_write(name, beacon.get_region(Rect2i(0, 0, 64, 80)).save_png_to_buffer())
+				_write("Individual/scenery/fen_beacon_lit.png", beacon.get_region(Rect2i(64, 0, 64, 80)).save_png_to_buffer())
+			_:
+				_write(name, bytes)
 
 
 func _pack_themes() -> void:

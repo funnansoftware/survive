@@ -1,5 +1,6 @@
 extends RefCounted
 ## Pack recipes, site selection and resting use the pack's pixel grid and palette.
+const Regions := preload("res://world/regions.gd")
 const Camp := preload("res://world/camp.gd")
 const Fire := Camp.Campfire
 const Pack := Camp.Pack
@@ -187,6 +188,12 @@ func focused() -> bool:
 	return feet.distance_to(camp.nearest) < feet.distance_to(target.sprite.position)
 
 
+func _fire_rect(point: Vector2) -> Rect2:
+	if camp.nearest == Regions.HEARTH:
+		return Rect2(point - Vector2(30, 86), Vector2(60, 90))
+	return Rect2(point - Vector2(18, 29), Vector2(36, 36))
+
+
 func _prompt() -> Rect2:
 	var point: Vector2 = (_canvas() * camp.nearest).round()
 	var width := 44 if hud._device == hud.Device.TOUCH else 56
@@ -196,15 +203,18 @@ func _prompt() -> Rect2:
 	# before it appears, so the tap target stays put during a harvest.
 	var avoid := [Rect2(feet - Vector2(18, 90), Vector2(36, 94)), hud._portrait().grow_individual(0, 0, 0, 22),
 		hud._bag_button(), hud._sneak_rect(), hud._settings_button(), hud._clock_rect().grow(8)]
-	if not hud._field.repaired:
+	if hud._goal_visible():
 		avoid.append(hud._goal_rect())
+	if camp.nearest == Regions.HEARTH:
+		avoid.append(_fire_rect(point))
 	# Prefer an overhead label, but never cover the traveller's face when
 	# approaching from the north. Reuse exactly this rectangle for taps.
 	var x := clampf(point.x - width / 2, 2, view.end.x - width)
 	var box := Rect2(x, point.y - 54, width, 20)
 	var side := feet.x - 18 - width if point.x <= feet.x else feet.x + 18
 	for at: Vector2 in [box.position, Vector2(side, point.y - 54), Vector2(x, point.y + 11),
-			point + Vector2(21, -22), point - Vector2(width + 21, 22)]:
+			point + Vector2(21, -22), point - Vector2(width + 21, 22),
+			point + Vector2(32, -55), point - Vector2(width + 32, 55)]:
 		box.position = at
 		if not view.encloses(box):
 			continue
@@ -233,7 +243,7 @@ func tap_fire(point: Vector2) -> bool:
 	if not camp.nearest.is_finite() or hud._field.busy:
 		return false
 	var screen := _canvas() * camp.nearest
-	if _prompt().grow(2).has_point(point) or Rect2(screen - Vector2(18, 29), Vector2(36, 36)).has_point(point):
+	if _prompt().grow(2).has_point(point) or _fire_rect(screen).has_point(point):
 		open_rest()
 		return true
 	return false

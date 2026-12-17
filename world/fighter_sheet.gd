@@ -9,7 +9,7 @@ const TAB_GAP := 4
 const ABILITY_NAMES := ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"]
 const ABILITY_SIZE := Vector2(31, 62)
 const TIPS := [
-	"Boar west. Wolf pack east.",
+	"Tap the clock for the trail map.",
 	"Eye to sneak. Blue is hearing.",
 	"Tap a foe to target. Attack to hit.",
 	"Wind heals. Flee to break away.",

@@ -10,13 +10,21 @@ The first playable scene is an exploration prototype. Walk east from the crossro
 - Use WASD, arrow keys, a controller’s left stick or D-pad.
 - Tap the gear at the top right for settings or the backpack at the bottom right for inventory.
 
-**Master**, **Rain** and **Sound effects** each start at 50%. Master scales both channels. Sound effects include footsteps, splashes, gathering and repairs. Set Master to 0% to silence the game or press M to toggle mute.
+**Master**, **Ambience** and **Sound effects** each start at 50%. Master scales both channels. Ambience controls the rain, woodland birds and frogs. It keeps the previous Rain setting. Sound effects include footsteps, splashes, gathering and repairs. Set Master to 0% to silence the game or press M to toggle mute.
 
 On touchscreens, choose **Left** under **Handedness** to move the gear and backpack to the left and the joystick and task to the right. Choose **Right** to restore the default layout. Volume levels and handedness are saved on the device.
 
 Look for the open, olive-colored trees beside the fences. Fallen leaves collect around their roots and trail onto the road. The trees fade just around the traveller when you pass behind them.
 
-The field spans 1440 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for splashes, ripples and reflections. The matching `mud.png` and `meadow.png` control boot impressions and plant placement. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
+The field spans 2960 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for splashes, ripples and reflections. The matching `mud.png` and `meadow.png` control boot impressions and plant placement. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
+
+## The east road
+
+Tap the clock, press **T** or click the right stick to check your position on the trail map. Follow the road east from Rainfield through the firs in **Mosswood** to the willows of **Lantern Fen**. You can explore before repairing the west fence. Bring an axe or gather a stick, a stone and a cattail along the route to craft one.
+
+Use **two timber** at either edge of the gap in the wooden crossing. Tap the field, press E or press A on a controller to mend it. You can also wade through the fen. Water halves your speed and soft mud slows you by 30%. The deck keeps your boots dry.
+
+Once the crossing is safe, continue east and light the beacon with the same action. It becomes a permanent place to rest and cook. The crossing and the beacon are saved along with your old campsite and inventory.
 
 ## Gathering and the field pack
 
@@ -31,6 +39,7 @@ Use the **Color** row in the pack to try Briar, Dusk, Ember, Birch or Field. The
 | Action | Touch or mouse | Keyboard | Controller |
 | --- | --- | --- | --- |
 | Gather, chop, pick up or mend | Tap or click anywhere in the field | E or Space | A |
+| Toggle trail map | Tap the clock or compass to open | T | Press the right stick |
 | Toggle Sneak | Tap the eye above the backpack | Shift | Press the left stick |
 | Engage a nearby animal | Tap the animal | Q | X |
 | Open the pack | Tap the backpack | I or Tab | Y |
@@ -195,6 +204,10 @@ python3 tools/art/dice.py  # NumPy and Pillow
 python3 tools/art/forage.py
 python3 tools/art/hunt.py           # Pillow
 python3 tools/art/terrain.py
+python3 tools/art/field.py           # Ground and masks for all three regions, including east_ground.py
+python3 tools/art/east_trees.py      # Pillow
+python3 tools/art/fen_props.py       # Pillow
+python3 tools/art/east_audio.py      # NumPy and FFmpeg
 python3 tools/art/encounter_audio.py
 python3 tools/art/wolf_audio.py
 python3 tools/art/woodcraft_audio.py

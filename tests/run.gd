@@ -127,6 +127,8 @@ func _run() -> void:
 	await preload("res://tests/pack_behavior.gd").run(self, check)
 	await preload("res://tests/hunting.gd").run(self, check)
 	await preload("res://tests/hunt_camp.gd").run(self, check)
+	await preload("res://tests/trail_map.gd").run(self, check)
+	await preload("res://tests/east_trail.gd").run(self, check)
 	print("Rainy field checks completed with %s failures." % failures)
 	quit(1 if failures else 0)
 
@@ -277,8 +279,8 @@ func _check_grove(field) -> void:
 		if actor is Sprite2D and actor.texture in scenery.TREES:
 			trees[actor.position] = actor
 			variants[actor.texture] = true
-	check(trees.size() == scenery.GROVE.size() and variants.size() == 4,
-		"The field should use all four tree silhouettes at the established roots.")
+	check(trees.size() == scenery.GROVE.size() and variants.size() == scenery.TREES.size(),
+		"The field should use all tree silhouettes at the established roots.")
 	for mirror in field.get_node("Reflections").get_children():
 		if mirror is Sprite2D and mirror.position in trees:
 			var tree: Sprite2D = trees[mirror.position]

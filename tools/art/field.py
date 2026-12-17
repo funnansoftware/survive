@@ -7,6 +7,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.interpolate import CubicSpline
 
+from east_ground import extend
+
 OUT = Path(__file__).resolve().parents[2] / "art/field"
 W, H = 1440, 900
 rng = np.random.default_rng(98)
@@ -114,8 +116,6 @@ blend = glaze[soft, None]
 water[soft] = mud[soft]*(1-blend) + ooze[soft]*blend
 field = Image.fromarray(np.where(wet[:,:,None],water,np.where(meadow[:,:,None],grass,mud)))
 draw = ImageDraw.Draw(field)
-for name, mask in [('water',wet & ~clay), ('mud',soft), ('meadow',meadow)]:
-    Image.fromarray(mask.astype('uint8')*255).save(OUT/f'{name}.png')
 
 
 def dash(x,y,l,color):
@@ -205,7 +205,8 @@ for _ in range(1700):
             if i%2:
                 dash(a+1,tip-1,0,flower)
 
-field.save(OUT/'ground.png')
+# Bake the eastern landscape separately to preserve every seeded meadow pixel.
+extend(OUT, field, wet & ~clay, soft, meadow)
 
 # Split-rail fencing, mossy boards and a hanging storm lantern.
 bark = ['#262527','#473634','#644537','#865f44','#a57f56','#c69f6b']

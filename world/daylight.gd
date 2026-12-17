@@ -145,6 +145,9 @@ func _rebuild() -> void:
 		if _ambient != Exposure.BRIGHT:
 			for lamp: Vector2 in _scenery.LANTERNS:
 				_ellipse(lamp + _scenery.LAMP_CENTER, Vector2i(Vector2(_scenery.LAMP_RADIUS) * scale), kind)
+		if _field.trail.lit:
+			var beacon = _field.trail.Beacon
+			_ellipse(_field.trail.HEARTH + beacon.LIGHT_CENTER, Vector2i(Vector2(beacon.LIGHT_RADIUS) * scale), kind)
 		for fire: Vector2 in _field.gathering.camp_sites:
 			_ellipse(fire + Campfire.LIGHT_CENTER, Vector2i(Vector2(Campfire.LIGHT_RADIUS) * scale), kind)
 	# Grass provides physical cover even in firelight, but never reveals a

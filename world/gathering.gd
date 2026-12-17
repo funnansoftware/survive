@@ -17,10 +17,10 @@ const WOODCRAFT := preload("res://art/forage/woodcraft.png")
 # Non-item notices have their own IDs outside the item catalogue.
 const BAG := -2
 const HAMMER := -3
-enum Action { PICKUP, MEND, CHOP, HARVEST }
+enum Action { PICKUP, MEND, CHOP, HARVEST, TRAIL }
 const REACH := 28.0
 const HARVEST_REACH := 39.0
-const DURATION := {Action.PICKUP: 0.55, Action.MEND: 0.95, Action.CHOP: 0.68, Action.HARVEST: 0.94}
+const DURATION := {Action.PICKUP: 0.55, Action.MEND: 0.95, Action.CHOP: 0.68, Action.HARVEST: 0.94, Action.TRAIL: 1.12}
 const CONTACT := 0.55
 const PATCHES := {
 	Pack.Item.STICK: [
@@ -30,24 +30,38 @@ const PATCHES := {
 		Vector2(201, 651), Vector2(322, 790), Vector2(619, 748), Vector2(915, 770),
 		Vector2(1166, 664), Vector2(1130, 460), Vector2(1254, 352), Vector2(1083, 185),
 		Vector2(838, 196), Vector2(505, 96), Vector2(282, 150), Vector2(181, 324),
+		Vector2(1590, 334), Vector2(2043, 431), Vector2(2173, 378), Vector2(1470, 728),
+		Vector2(1737, 78), Vector2(1790, 276), Vector2(1985, 182), Vector2(1873, 689),
+		Vector2(1869, 805), Vector2(2090, 772), Vector2(2581, 598), Vector2(2933, 712),
 	],
 	Pack.Item.STONE: [
 		Vector2(755, 509), Vector2(535, 490), Vector2(867, 402), Vector2(694, 380),
 		Vector2(662, 637), Vector2(537, 582), Vector2(234, 436), Vector2(145, 596),
 		Vector2(296, 167), Vector2(588, 81), Vector2(849, 245), Vector2(1102, 203),
 		Vector2(1248, 492), Vector2(1119, 652), Vector2(744, 749), Vector2(936, 433),
+		Vector2(1939, 474), Vector2(2152, 425), Vector2(1641, 299), Vector2(2695, 431),
+		Vector2(1513, 560), Vector2(1537, 164), Vector2(1660, 816), Vector2(2224, 234),
+		Vector2(2298, 625), Vector2(2731, 218), Vector2(2110, 81), Vector2(2799, 871),
 	],
 	Pack.Item.MUSHROOM: [
 		Vector2(657, 388), Vector2(585, 533), Vector2(526, 434), Vector2(847, 511),
 		Vector2(831, 343), Vector2(363, 377), Vector2(207, 536), Vector2(459, 629),
 		Vector2(798, 780), Vector2(1001, 746), Vector2(1101, 530), Vector2(1077, 297),
 		Vector2(664, 183), Vector2(459, 145), Vector2(257, 285), Vector2(1367, 616),
+		Vector2(1800, 405), Vector2(1902, 443), Vector2(2096, 369), Vector2(1521, 126),
+		Vector2(1597, 511), Vector2(1756, 600), Vector2(1975, 680), Vector2(2040, 167),
+		Vector2(2102, 828), Vector2(2285, 121), Vector2(2320, 735), Vector2(2620, 321),
+		Vector2(2834, 659), Vector2(2858, 181), Vector2(2453, 158), Vector2(2188, 603),
 	],
 	Pack.Item.BERRIES: [
 		Vector2(674, 524), Vector2(567, 446), Vector2(791, 350), Vector2(893, 465),
 		Vector2(597, 599), Vector2(352, 546), Vector2(183, 369), Vector2(349, 114),
 		Vector2(618, 245), Vector2(944, 290), Vector2(1165, 345), Vector2(1301, 547),
 		Vector2(1180, 643), Vector2(855, 683), Vector2(281, 742), Vector2(460, 800),
+		Vector2(1518, 325), Vector2(1695, 372), Vector2(1960, 400), Vector2(2300, 428),
+		Vector2(1555, 216), Vector2(1589, 714), Vector2(1839, 137), Vector2(1930, 817),
+		Vector2(2140, 203), Vector2(2057, 567), Vector2(2210, 724), Vector2(2887, 431),
+		Vector2(2756, 844), Vector2(2735, 580), Vector2(2827, 154), Vector2(2918, 532),
 	],
 }
 
@@ -122,6 +136,18 @@ func setup(actors: Node2D, scenery, audio: Node, bounds: Vector2) -> void:
 			_sources[Vector3i(point.x, point.y, site.item)] = site
 	pack.changed.connect(_pack_changed)
 	_find_target()
+
+
+# Landmarks have a single shared quest stage rather than a harvested item key.
+func add_landmark(node: Sprite2D) -> void:
+	_sites.append(Spot.new(-1, node, Action.TRAIL))
+
+
+func clear_landmark(node: Sprite2D) -> void:
+	for site in _sites:
+		if site.action == Action.TRAIL and site.sprite == node:
+			_sites.erase(site)
+			return
 
 
 func snapshot() -> Dictionary:
@@ -290,7 +316,10 @@ func _find_target() -> void:
 	for site in _sites:
 		var d := _player.position.distance_squared_to(site.sprite.position)
 		var reach := 36.0 if site.action == Action.MEND else REACH
-		if site.action == Action.HARVEST:
+		if site.action == Action.TRAIL:
+			if not get_parent().trail.within_reach(site.sprite, _player.position):
+				continue
+		elif site.action == Action.HARVEST:
 			if d > HARVEST_REACH * HARVEST_REACH or not _in_reach(site):
 				continue
 		elif d > reach * reach:
@@ -307,11 +336,11 @@ func _find_target() -> void:
 func _focus(site: Spot) -> void:
 	if site == target:
 		return
-	if target and target.action != Action.CHOP and is_instance_valid(target.sprite):
+	if target and target.action not in [Action.CHOP, Action.TRAIL] and is_instance_valid(target.sprite):
 		target.sprite.self_modulate = Color.WHITE
 	target = site
 	queue_redraw()
-	if target and target.action != Action.CHOP:
+	if target and target.action not in [Action.CHOP, Action.TRAIL]:
 		target.sprite.self_modulate = Color(1.32, 1.23, 1.08)
 
 
@@ -320,6 +349,9 @@ func interact() -> void:
 		return
 	var diff := target.sprite.position - _player.position
 	match target.action:
+		Action.TRAIL:
+			if not get_parent().trail.ready(target.sprite):
+				return
 		Action.CHOP:
 			if pack.equipped != Pack.Item.AXE:
 				var hint := "Equip your axe in the pack" if pack.count(Pack.Item.AXE) else "Craft a stone axe in the pack"
@@ -385,6 +417,8 @@ func _drop_point() -> Vector2:
 		var point := (_player.position + Vector2.DOWN.rotated(i * TAU / 8) * 25).round()
 		if not Rect2(Vector2(12, 24), _bounds - Vector2(24, 25)).has_point(point):
 			continue
+		if get_parent().trail.reserved(point):
+			continue
 		var clear := true
 		for fire in camp_sites:
 			if point.distance_squared_to(fire) < 24 * 24:
@@ -441,7 +475,9 @@ func _harvest(site: Spot) -> void:
 func _apply() -> void:
 	var item := target.item
 	var point := target.sprite.position
-	if target.action == Action.HARVEST:
+	if target.action == Action.TRAIL:
+		get_parent().trail.complete(target.sprite)
+	elif target.action == Action.HARVEST:
 		_harvest(target)
 	elif target.action == Action.MEND:
 		if not pack.consume(fence_recipe()):
@@ -523,7 +559,7 @@ func _draw() -> void:
 		_tree_marker()
 	elif target and target.action == Action.HARVEST:
 		_harvest_marker()
-	elif target and not busy:
+	elif target and not busy and target.action != Action.TRAIL:
 		var height := 32 if target.item == Pack.Item.CATTAIL else 26
 		if target.action == Action.MEND:
 			height = 21

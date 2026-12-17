@@ -15,6 +15,23 @@
 [ext_resource type="Script" path="res://world/leaf_litter.gd" id="10"]
 [ext_resource type="Script" path="res://world/encounter.gd" id="11"]
 
+[ext_resource type="Shader" path="res://world/fen_mist.gdshader" id="12"]
+
+[sub_resource type="FastNoiseLite" id="FogNoise"]
+frequency = 0.055
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="FogTexture"]
+width = 128
+height = 128
+seamless = true
+generate_mipmaps = false
+noise = SubResource("FogNoise")
+
+[sub_resource type="ShaderMaterial" id="FenMist"]
+shader = ExtResource("12")
+shader_parameter/wisps = SubResource("FogTexture")
+
 [sub_resource type="CircleShape2D" id="footprint"]
 radius = 6.0
 
@@ -38,6 +55,13 @@ script = ExtResource("3")
 
 [node name="Scenery" type="Node2D" parent="."]
 script = ExtResource("6")
+
+[node name="FenMist" type="ColorRect" parent="."]
+material = SubResource("FenMist")
+offset_left = 2160.0
+offset_right = 2960.0
+offset_bottom = 900.0
+mouse_filter = 2
 
 [node name="Encounter" type="Node2D" parent="."]
 script = ExtResource("11")

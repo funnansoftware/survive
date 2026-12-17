@@ -1,5 +1,6 @@
 extends Node2D
 ## All coordinates are world pixels. The player's origin is between the boots.
+const EastTrail := preload("res://world/east_trail.gd")
 const Daylight := preload("res://world/daylight.gd")
 const Camp := preload("res://world/camp.gd")
 const FieldSave := preload("res://world/field_save.gd")
@@ -29,6 +30,7 @@ var follow_position: Vector2
 var closing := false
 var daylight: Daylight
 var camp: Camp
+var trail: EastTrail
 var save: FieldSave
 var save_path := "" if OS.has_environment("SURVIVE_CI_SMOKE") else "user://field.sav"
 
@@ -49,6 +51,7 @@ func _ready() -> void:
 	hud.settings.levels_changed.connect($Audio.set_levels)
 	controls.interact_requested.connect(_interact)
 	gathering.setup($Actors, $Scenery, $Audio, size)
+	trail = EastTrail.new(self)
 	daylight = Daylight.new(self)
 	camp = Camp.new(self)
 	save = FieldSave.new(self, save_path)
@@ -144,6 +147,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var before := player.position
 	var speed := SNEAK_SPEED if encounter.sneaking else WALK_SPEED
+	speed *= trail.pace(before)
 	speed *= encounter.rules.speed() / float(encounter.rules.SPEED)
 	var movement: Vector2 = controls.movement()
 	var blocked: bool = gathering.busy or hud.open or encounter.active or camp.resting > 0
@@ -153,6 +157,8 @@ func _physics_process(delta: float) -> void:
 	player.position = player.position.clamp(Vector2(16, 36), size - Vector2(16, 9))
 	encounter.advance(delta)
 	camp.advance(delta)
+	trail.advance(delta)
+	$Audio.update_biome(player.position.x, daylight.hour)
 	_update_pose(before, delta)
 	if not encounter.active:
 		gathering.advance(delta, hero, reflection, not movement.is_zero_approx())

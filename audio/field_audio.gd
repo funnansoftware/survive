@@ -1,6 +1,9 @@
 extends Node
 
+const Regions := preload("res://world/regions.gd")
 const RAIN := preload("res://audio/rain.ogg")
+const MOSSWOOD := preload("res://audio/mosswood.ogg")
+const LANTERN_FEN := preload("res://audio/lantern_fen.ogg")
 const CAMPFIRE := preload("res://audio/campfire.ogg")
 const FIRE_NEAR := 28.0
 const FIRE_RANGE := 156.0
@@ -48,10 +51,15 @@ const CUES := {
 	"cook": preload("res://audio/cook.wav"),
 	"eat": preload("res://audio/eat.wav"),
 	"harvest": preload("res://audio/harvest.wav"),
+	"beacon": preload("res://audio/beacon.wav"),
 }
 const DEFAULT_LEVEL := preload("res://world/settings.gd").DEFAULT_LEVEL
 
 var _rain: AudioStreamPlayer
+var _forest: AudioStreamPlayer
+var _fen: AudioStreamPlayer
+var _biome := Vector2.ZERO
+var _ambience_gain := 0.0
 var _campfire: AudioStreamPlayer
 var _fire_gain := 0.0
 var _action: AudioStreamPlayer
@@ -68,16 +76,21 @@ var _variation := 0
 var _random := RandomNumberGenerator.new()
 
 
+func _loop(stream: AudioStream) -> AudioStreamPlayer:
+	var voice := AudioStreamPlayer.new()
+	voice.stream = stream
+	add_child(voice)
+	return voice
+
+
 func _ready() -> void:
 	# No playback on headless CI or a dedicated server.
 	if DisplayServer.get_name() == "headless" or OS.has_feature("dedicated_server"):
 		return
-	_rain = AudioStreamPlayer.new()
-	add_child(_rain)
-	_rain.stream = RAIN
-	_campfire = AudioStreamPlayer.new()
-	add_child(_campfire)
-	_campfire.stream = CAMPFIRE
+	_rain = _loop(RAIN)
+	_forest = _loop(MOSSWOOD)
+	_fen = _loop(LANTERN_FEN)
+	_campfire = _loop(CAMPFIRE)
 	# A lingering splash can overlap a pickup without cutting it off.
 	_action = AudioStreamPlayer.new()
 	add_child(_action)
@@ -108,17 +121,45 @@ func _apply_levels() -> void:
 	if not _rain:
 		return
 	var master := 0.0 if _muted else _master / 100.0
-	_rain.volume_linear = master * _rain_level / 100.0
-	if master == 0.0 or _rain_level == 0:
-		_rain.stop()
-	elif not _rain.playing:
-		_rain.play()
+	# Keep the saved rain preference as the level for all outdoor ambience.
+	_ambience_gain = master * _rain_level / 100.0
+	_mix_loop(_rain, _ambience_gain)
+	_mix_biome()
 	_effects_gain = master * _effects_level / 100.0
-	_mix_campfire()
+	_mix_loop(_campfire, _effects_gain * _fire_gain)
 	for voice: AudioStreamPlayer in _steps + _cues + [_action]:
 		voice.volume_linear = _effects_gain
 		if _effects_gain == 0.0:
 			voice.stop()
+
+
+func _mix_loop(voice: AudioStreamPlayer, gain: float) -> void:
+	if gain <= 0:
+		if voice.playing:
+			voice.stop()
+		return
+	voice.volume_linear = gain
+	if not voice.playing:
+		voice.play()
+
+
+func update_biome(x: float, hour: float) -> void:
+	if not _forest or (x <= Regions.WOOD and _biome == Vector2.ZERO):
+		return
+	# At dusk the last birds fall silent and the frogs get louder. Leave
+	# the rain uninterrupted as the trail passes from one habitat to the next.
+	var sun := smoothstep(4.8, 6.6, hour) * (1.0 - smoothstep(17.9, 19.6, hour))
+	var fen := smoothstep(Regions.FEN - 100, Regions.FEN + 100, x)
+	var forest := smoothstep(Regions.WOOD, Regions.WOOD + 130, x) * (1.0 - fen)
+	var mix := Vector2(forest * sun, fen * lerpf(1.0, .72, sun))
+	if _biome != mix:
+		_biome = mix
+		_mix_biome()
+
+
+func _mix_biome() -> void:
+	_mix_loop(_forest, _ambience_gain * _biome.x)
+	_mix_loop(_fen, _ambience_gain * _biome.y)
 
 
 func update_campfire(listener: Vector2, fires: Array[Vector2]) -> void:
@@ -132,17 +173,7 @@ func update_campfire(listener: Vector2, fires: Array[Vector2]) -> void:
 	var gain := 1.0 - smoothstep(FIRE_NEAR, FIRE_RANGE, sqrt(nearest))
 	if gain != _fire_gain:
 		_fire_gain = gain
-		_mix_campfire()
-
-
-func _mix_campfire() -> void:
-	var volume := _effects_gain * _fire_gain
-	if volume <= 0.0:
-		_campfire.stop()
-		return
-	_campfire.volume_linear = volume
-	if not _campfire.playing:
-		_campfire.play()
+		_mix_loop(_campfire, _effects_gain * _fire_gain)
 
 
 func cue(event: String) -> void:

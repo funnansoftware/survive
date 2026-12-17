@@ -1,6 +1,6 @@
 # Survive field art
 
-Open `Godot/project.godot` from the field kit in Godot 4.7.2 and run it with F5. In the Survive repository, open `examples/field_sample.tscn` and use F6. The sample is an editable map with a breathing, blinking traveller. It has no dependency on the game's scripts.
+Open `Godot/project.godot` from the field kit in Godot 4.8 and run it with F5. In the Survive repository, open `examples/field_sample.tscn` and use F6. The sample is an editable map with a breathing, blinking traveller. It has no dependency on the game's scripts.
 
 The traveller, stealth, Fighter, boar and wolf animation sheets are in `Godot/art/actors`. The kit also includes atlases under `Godot/art` and separate PNGs for static items, icons, props and terrain in `Individual`. To use the editor resources in another project, copy the subfolders of `art` into the destination's `res://art/` and keep their names. Set texture filtering to Nearest for crisp pixels.
 
@@ -71,6 +71,8 @@ The 32 × 32 tiles use terrain set 0. Grass, dirt, mud and water have IDs 0 thro
 ## Scenery
 
 Select Objects → Scenery to paint from `art/props/scenery.tres`. The 20 props use a 32-pixel grid. Each tree, fence and lantern is one selectable tile with collision at its base. Bushes, tall grass, cattails and fallen leaves are passable. The tile's `prop` custom data gives its name. Each individual PNG is aligned to its bottom center.
+
+The east road includes four more trees in `art/grove` and a sign, bridge and beacon in `art/props`. Align the 128 × 128 firs and willows, the sign and the beacon at the bottom center. Use two horizontal frames for the beacon (unlit, then glowing). The game draws the flames separately. Center the bridge on the crossing and use two vertical frames (repaired, then broken). Each state is also available in `Individual/scenery`.
 
 The four trees occupy the top of the atlas. The fourth has an open crown with exposed branches. Below it, `leaves1` through `leaves4` progress from a few scattered leaves to a small pile. Paint them on a separate layer below the trees to place leaves and roots in the same cell.
 
