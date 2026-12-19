@@ -46,3 +46,22 @@ static func run(field: Node2D, check: Callable) -> void:
 		and field.save == checkpoint and field.daylight.total_hours == hours
 		and listener.listen(port, "127.0.0.1") == OK, "Stopping hosting releases the port and preserves the field.")
 	listener.stop()
+
+	session.return_to_menu()
+	session.publish_clock(hours)
+	check.call(session.menu_requested and not session.is_authority() and not session.has_local_player()
+		and session.clock_hours < 0, "The menu never runs a world or keeps the previous clock.")
+	check.call(session.join("bad address", port) == ERR_INVALID_PARAMETER
+		and session.join("localhost", 65536) == ERR_INVALID_PARAMETER
+		and session.mode == SessionType.Mode.MENU and not session.failure.is_empty()
+		and session.multiplayer.multiplayer_peer is OfflineMultiplayerPeer,
+		"Invalid join attempts leave the menu ready for a retry.")
+	check.call(session.host(port, "127.0.0.1") == OK and session.failure.is_empty()
+		and not session.menu_requested and session.has_local_player(), "A retry can host directly from the menu.")
+	session.return_to_menu()
+	check.call(session.multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+		and listener.listen(port, "127.0.0.1") == OK, "Returning to the menu closes the listener.")
+	listener.stop()
+	check.call(session.play_solo() == OK and session.has_local_player() and not session.menu_requested,
+		"Solo play can resume after leaving a hosted game.")
+	session.publish_clock(hours)

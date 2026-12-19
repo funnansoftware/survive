@@ -5,6 +5,7 @@ const Daylight := preload("res://world/daylight.gd")
 const Camp := preload("res://world/camp.gd")
 const FieldSave := preload("res://world/field_save.gd")
 const SessionType := preload("res://network/session.gd")
+const MainMenu := preload("res://menu/main_menu.gd")
 const Hero := preload("res://actors/hero.gd")
 const Pack := preload("res://world/inventory.gd")
 const WATER := preload("res://art/field/water.png")
@@ -84,10 +85,19 @@ func _ready() -> void:
 	$Interface.move_child(tint, 0)
 	if not session.has_local_player():
 		_disable_local_player()
-	if session.mode == SessionType.Mode.CLIENT:
+	if session.menu_requested:
+		daylight.set_time(18.7)
+		var menu := MainMenu.new()
+		menu.name = "MainMenu"
+		menu.start_requested.connect(_reload_field)
+		menu.quit_requested.connect(_quit)
+		$Interface.add_child(menu)
+	elif session.mode == SessionType.Mode.CLIENT:
 		_watch_server()
 	elif session.is_authority():
 		session.publish_clock(daylight.total_hours)
+		if session.mode == SessionType.Mode.HOST:
+			encounter._notify("Hosting on port %d" % session.host_port)
 
 
 func _disable_local_player() -> void:
@@ -102,18 +112,33 @@ func _disable_local_player() -> void:
 	for node in [controls, gathering]:
 		node.hide()
 		node.process_mode = Node.PROCESS_MODE_DISABLED
-
-
-# Until players and wildlife are replicated, only show the shared clock and sky.
-func _watch_server() -> void:
 	for animal in encounter.animals.values():
 		animal.body.hide()
 		animal.reflection.hide()
+
+
+func _watch_server() -> void:
 	hud.show_connection("Connecting..." if session.failure.is_empty() else session.failure)
-	session.failed.connect(hud.show_connection)
+	session.failed.connect(_client_failed)
 	session.clock_received.connect(_receive_clock)
+	var leave := MainMenu.leave_button()
+	$Interface.add_child(leave)
+	leave.pressed.connect(leave_game)
 	if session.failure.is_empty() and session.clock_hours >= 0:
 		_receive_clock(session.clock_hours)
+
+
+func _client_failed(reason: String) -> void:
+	if session.menu_requested:
+		_reload_field()
+	else:
+		hud.show_connection(reason)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if session.mode == SessionType.Mode.CLIENT and not session.menu_requested and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		leave_game()
 
 
 func _receive_clock(hours: float) -> void:
@@ -136,6 +161,20 @@ func new_game() -> void:
 	if closing or get_tree().current_scene != self or not save.clear_progress():
 		encounter._notify("Could not start a new game")
 		return
+	_reload_field()
+
+
+func leave_game() -> void:
+	if closing:
+		return
+	if session.has_local_player() and not save_path.is_empty() and not save.flush():
+		encounter._notify("Could not save. Try again.")
+		return
+	session.return_to_menu()
+	_reload_field()
+
+
+func _reload_field() -> void:
 	closing = true
 	$Audio.set_muted(true)
 	get_tree().reload_current_scene.call_deferred()
@@ -257,8 +296,12 @@ func _notification(what: int) -> void:
 			NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_EXIT_TREE]:
 		save.flush()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and not closing:
-		closing = true
-		$Audio.set_muted(true)
-		# Allow the audio mixer to release the looping Ogg before exiting.
-		await get_tree().create_timer(0.08).timeout
-		get_tree().quit()
+		_quit()
+
+
+func _quit() -> void:
+	closing = true
+	$Audio.set_muted(true)
+	# Allow the audio mixer to release the looping Ogg before exiting.
+	await get_tree().create_timer(0.08).timeout
+	get_tree().quit()

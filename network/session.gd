@@ -1,17 +1,21 @@
 extends Node
-## The autoload owns transport across field reloads. A lost client remains a
-## client even after Godot replaces its peer with an offline authority.
+## The autoload owns transport across field reloads. Menu and disconnected
+## clients have no authority, even when Godot has installed an offline peer.
 signal clock_received(hours: float)
 signal failed(reason: String)
 
-enum Mode { SOLO, SERVER, HOST, CLIENT }
+enum Mode { SOLO, SERVER, HOST, CLIENT, MENU }
 const Launch := preload("res://network/launch.gd")
 const DEFAULT_PORT := Launch.DEFAULT_PORT
 const CONNECT_TIMEOUT_MS := 10000
 
-var mode := Mode.SOLO
+var mode := Mode.MENU
 var failure := ""
+var host_port := 0
 var clock_hours := -1.0
+var menu_requested: bool:
+	get: return mode == Mode.MENU or (_interactive_join and clock_hours < 0)
+var _interactive_join := false
 var _peer: WebSocketMultiplayerPeer
 var _deadline := 0
 var _stopped := false
@@ -47,31 +51,72 @@ func _ready() -> void:
 			return
 		if OS.has_environment("SURVIVE_CI_SMOKE") and not options.has("port"):
 			port = 0 # The eight-frame smoke test must not compete with a running server.
-			bind_address = "127.0.0.1"
 		result = _listen(port, bind_address)
 	elif options.has("host"):
 		result = host(port, bind_address)
 	elif options.has("join"):
 		mode = Mode.CLIENT
 		result = _join(options.join, port)
+	elif options.has("solo") or DisplayServer.get_name() == "headless":
+		mode = Mode.SOLO
 	if result != OK:
 		_fail("Session startup failed. " + error_string(result))
 
 
 func is_authority() -> bool:
-	return mode != Mode.CLIENT and failure.is_empty() and not _stopped
+	return mode in [Mode.SOLO, Mode.SERVER, Mode.HOST] and failure.is_empty() and not _stopped
 
 
 func has_local_player() -> bool:
 	return is_authority() and mode in [Mode.SOLO, Mode.HOST]
 
 
+func can_host() -> bool:
+	return not (OS.has_feature("web") or OS.has_feature("mobile") or OS.has_feature("dedicated_server"))
+
+
+func can_quit() -> bool:
+	return not (OS.has_feature("web") or OS.has_feature("ios"))
+
+
+func return_to_menu() -> void:
+	set_process(false)
+	_close_peer()
+	mode = Mode.MENU
+	_interactive_join = false
+	_deadline = 0
+	clock_hours = -1.0
+	failure = ""
+
+
+func play_solo() -> Error:
+	if _stopped or mode != Mode.MENU:
+		return ERR_ALREADY_IN_USE
+	failure = ""
+	mode = Mode.SOLO
+	return OK
+
+
+func join(address: String, port := DEFAULT_PORT) -> Error:
+	if _stopped or mode != Mode.MENU:
+		return ERR_ALREADY_IN_USE
+	failure = ""
+	var result := _join(address.strip_edges(), port)
+	if result == OK:
+		mode = Mode.CLIENT
+		_interactive_join = true
+	else:
+		failure = "Connection failed. " + error_string(result)
+	return result
+
+
 # Promote a running desktop game without reloading the field or its checkpoint.
 func host(port := DEFAULT_PORT, bind_address := "*") -> Error:
-	if OS.has_feature("web") or OS.has_feature("mobile"):
+	if not can_host():
 		return ERR_UNAVAILABLE
-	if mode != Mode.SOLO or not is_authority():
+	if _stopped or mode not in [Mode.MENU, Mode.SOLO]:
 		return ERR_ALREADY_IN_USE
+	failure = ""
 	if port < 1 or port > 65535:
 		return ERR_INVALID_PARAMETER
 	var result := _listen(port, bind_address)
@@ -89,6 +134,8 @@ func stop_host() -> void:
 
 
 func _listen(port: int, bind_address: String) -> Error:
+	if OS.has_environment("SURVIVE_CI_SMOKE") and bind_address == "*":
+		bind_address = "127.0.0.1"
 	if bind_address != "*" and not bind_address.is_valid_ip_address():
 		return ERR_INVALID_PARAMETER
 	var socket := WebSocketMultiplayerPeer.new()
@@ -96,6 +143,7 @@ func _listen(port: int, bind_address: String) -> Error:
 	if result != OK:
 		return result
 	_peer = socket
+	host_port = port
 	multiplayer.server_relay = false
 	multiplayer.peer_connected.connect(_peer_joined)
 	multiplayer.multiplayer_peer = socket
@@ -103,9 +151,13 @@ func _listen(port: int, bind_address: String) -> Error:
 
 
 func _join(address: String, port: int) -> Error:
+	if port < 1 or port > 65535:
+		return ERR_INVALID_PARAMETER
 	var url := Launch.endpoint(address, port)
 	if url.is_empty():
 		return ERR_INVALID_PARAMETER
+	if OS.has_feature("web") and JavaScriptBridge.get_interface("window").location.protocol == "https:":
+		url = url.replace("ws://", "wss://")
 	var socket := WebSocketMultiplayerPeer.new()
 	var result := socket.create_client(url)
 	if result != OK:
@@ -159,6 +211,7 @@ func _receive_clock(hours: float) -> void:
 		return
 	if clock_hours < 0:
 		set_process(false)
+		_deadline = 0
 		_report_ready()
 	clock_hours = hours
 	clock_received.emit(hours)
@@ -174,11 +227,23 @@ func _fail(reason: String) -> void:
 	failure = reason
 	set_process(false)
 	print("SESSION failed ", reason)
-	failed.emit(reason)
 	# Connection signals can arrive inside MultiplayerAPI.poll().
+	if mode == Mode.CLIENT and (_interactive_join or DisplayServer.get_name() != "headless"):
+		_recover_client.call_deferred(_peer)
+		return
+	failed.emit(reason)
 	shutdown.call_deferred()
-	if DisplayServer.get_name() == "headless" or mode != Mode.CLIENT:
-		get_tree().quit(1)
+	get_tree().quit(1)
+
+
+func _recover_client(peer: WebSocketMultiplayerPeer) -> void:
+	# A cancellation or retry may have replaced the failed peer before this runs.
+	if _stopped or mode != Mode.CLIENT or _peer != peer:
+		return
+	var reason := failure
+	return_to_menu()
+	failure = reason
+	failed.emit(reason)
 
 
 func shutdown() -> void:
@@ -199,6 +264,7 @@ func _close_peer() -> void:
 	else:
 		multiplayer.peer_connected.disconnect(_peer_joined)
 	_peer.close()
+	host_port = 0
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	multiplayer.server_relay = true
 	_peer = null

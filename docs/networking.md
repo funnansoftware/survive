@@ -2,30 +2,48 @@
 
 The regular game boots into `world/field.tscn` in every mode. Solo play works offline, including in a browser. A desktop host can play normally while accepting connections. A dedicated server advances the clock, dawn regrowth and wildlife without a local player.
 
-For [#9](https://github.com/funnansoftware/survive/issues/9), joining gives you a read-only view of the field. The clock and lighting follow the server. Player movement, animals, inventory and world edits are not replicated yet. Menus and networked characters follow in [#10](https://github.com/funnansoftware/survive/issues/10) and [#11](https://github.com/funnansoftware/survive/issues/11).
+Joining gives you a read-only view of the field. The clock and lighting follow the server. Player movement, animals, inventory and world edits are not replicated yet. Networked characters follow in [#11](https://github.com/funnansoftware/survive/issues/11).
 
-## Start a game
+## Main menu
+
+The title screen shows the rainy crossroads at dusk. Your local save stays untouched until you choose **Play solo** or **Host**. The browser shows **Play solo** and **Join**. Android also offers **Quit**. Desktop builds include all four choices.
+
+| Action | Gamepad | Keyboard |
+| --- | --- | --- |
+| Move between options and fields | D-pad or left stick up/down | Up/down arrows or Tab |
+| Choose | A | Enter |
+| Adjust the port | Left/right, hold to speed up | Type a number or use left/right arrows |
+| Cancel a connection or go back | B | Esc |
+
+You can also click or tap the buttons and text fields. **Join** remembers the last address and port on this device. Enter the server's hostname or IP address in the first field. Use `127.0.0.1` for a server on the same machine. On another device, enter the address of the machine running the server. The port defaults to `17850`.
+
+**Connect** waits up to ten seconds for the first clock update. If the connection fails or the server disconnects, the main menu shows the reason and focuses **Join** for a retry. **Leave game**, B or Esc returns observers to the main menu.
+
+**Host** starts your local game and listens on TCP port 17850 on all interfaces. Use trusted networks only while the listener has no authentication. To leave a solo or hosted game, open the gear with Start or Esc, then choose **Main menu** with X on a gamepad or H on a keyboard. This saves the field and closes any listener.
+
+## Start from the command line
 
 Use Godot 4.8 standard from the repository root. Run a listener and a client in separate terminals. Choose either the dedicated server or the playable host on a given port.
 
 | Mode | Command |
 | --- | --- |
-| Solo | `godot --path .` |
+| Main menu | `godot --path .` |
+| Solo | `godot --path . -- --solo` |
 | Dedicated server | `godot --headless --path . -- --server --bind 127.0.0.1 --port 17850` |
 | Desktop host | `godot --path . -- --host --bind 127.0.0.1 --port 17850` |
 | Client | `godot --path . -- --join 127.0.0.1 --port 17850` |
 
 The Linux Dedicated Server export starts headlessly through the `dedicated_server` feature. Run `./survive-server.x86_64 -- --port 17850`. On a regular desktop build, pass `--headless` before `--` to run in the original process. If the desktop display is already active when `--server` reaches the game, it relaunches headlessly. Use the direct headless command for automation so engine flags such as `--quit-after` apply to the server.
 
-The default is TCP port 17850 on all interfaces. Use `--bind 127.0.0.1` to keep tests local. Only use trusted networks while the listener has no authentication. Native clients accept a hostname, IPv4 or IPv6 address, optionally prefixed with `ws://` or `wss://`. Supply the port separately. For TLS, put a reverse proxy in front of the listener.
+Use `--bind 127.0.0.1` to keep tests local. Clients accept a hostname, IPv4 or IPv6 address, optionally prefixed with `ws://` or `wss://`. Supply the port separately. For TLS, put a reverse proxy in front of the listener.
 
-For Web, serve the extracted Web package over HTTP or HTTPS. With the game served at `http://127.0.0.1:8971/`, open [solo](http://127.0.0.1:8971/) or [join](http://127.0.0.1:8971/?join=127.0.0.1&port=17850). A join link must name the page's own host. HTTPS selects WSS. Web and mobile builds cannot host.
+For Web, serve the extracted Web package over HTTP or HTTPS. With the game served at `http://127.0.0.1:8971/`, open the [main menu](http://127.0.0.1:8971/) or [join directly](http://127.0.0.1:8971/?join=127.0.0.1&port=17850). A direct join link must name the page's own host. Players can enter a different host in the menu. HTTPS selects WSS.
 
 ## Session lifetime
 
 The [Session autoload](../network/session.gd) owns the peer across field reloads. Read `Session.mode` and `Session.is_authority()` for gameplay decisions. Solo uses Godot's offline peer. `Session.host(port, bind_address)` opens the running desktop game and returns a Godot error code. `Session.stop_host()` closes the listener and resumes solo play in the same field.
 
-Only solo and desktop hosts load and write the local field save. A dedicated world lives in memory for the lifetime of its process. A client reports ready when it receives the first authoritative clock update. A failed join or disconnect leaves the client without game authority. Graphical clients show the reason in the field, and headless clients exit with a nonzero status. Exiting the game closes the session.
+Only solo and desktop hosts load and write the local field save. A dedicated world lives in memory for the lifetime of its process. A failed join or disconnect leaves the client without game authority. Headless clients exit with a nonzero status on failure. Exiting the game closes the session.
 
 `python3 tools/ci.py test` checks offline authority, opening and closing a host, and real headless clients joining a separate server over loopback. One client leaves early and the other observes server shutdown. The Linux dedicated export's eight-frame smoke check also requires the server readiness message.
 

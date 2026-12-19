@@ -463,7 +463,13 @@ func _slider(index: int) -> Rect2:
 
 
 func _hand_button(left: bool) -> Rect2:
-	return Rect2(_panel().position + Vector2(15 if left else 111, 192), Vector2(90, 30))
+	return Rect2(_panel().position + Vector2(15 if left else 68, 192), Vector2(48, 30))
+
+
+func _main_menu_button() -> Rect2:
+	if _controls.touch_device:
+		return Rect2(_panel().position + Vector2(122, 192), Vector2(79, 30))
+	return Rect2(_panel().position + Vector2(51, 195), Vector2(114, 28))
 
 
 func _choose_hand(left: bool) -> void:
@@ -532,6 +538,9 @@ func _settings_input(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) 
 		toggle()
 	elif _pointer != FREE:
 		_drag_slider(event)
+	elif key == KEY_H or pad == JOY_BUTTON_X or (tapped and _main_menu_button().has_point(event.position)):
+		toggle()
+		encounter._field.leave_game()
 	elif key == KEY_N or pad == JOY_BUTTON_Y or (tapped and _new_game_button().has_point(event.position)):
 		_new_game_prompt = true
 		_erase_selected = false
@@ -1005,7 +1014,7 @@ func _draw_settings(p: Vector2) -> void:
 			_box(r, Frame.SELECTED if chosen else Frame.BUTTON)
 			_center(r, "Left" if left else "Right", _colors.accent if chosen else PAPER)
 			if chosen:
-				var check := r.position + Vector2(10, 15)
+				var check := r.position + Vector2(3, 15)
 				for j in 8:
 					var pixel := check + Vector2(j, 2 - absi(j - 2))
 					draw_rect(Rect2(pixel + Vector2.DOWN, Vector2(1, 2)), INK)
@@ -1014,8 +1023,8 @@ func _draw_settings(p: Vector2) -> void:
 		var pad := _device == Device.PAD
 		_panel_text(p + Vector2(16, 179), "D-pad" if pad else "Arrow keys", _colors.heading)
 		_panel_text(p + Vector2(95, 179), "Adjust volume", _colors.body)
-		_panel_text(p + Vector2(16, 204), "B" if pad else "Esc", _colors.heading)
-		_panel_text(p + Vector2(95, 204), "Close settings", _colors.body)
+	_box(_main_menu_button(), Frame.BUTTON)
+	_center(_main_menu_button(), _hint("H  ", "X  ") + "Main menu")
 
 
 func _draw_slider(index: int) -> void:

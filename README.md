@@ -2,7 +2,9 @@
 
 Survive is a top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, Android, and the web, with a self-hosted multiplayer server.
 
-The field starts in solo mode. You can [host a game, run a dedicated server or join as an observer](docs/networking.md). Connected clients see the server's day and time. Multiplayer characters and menus are still to come.
+Choose **Play solo** for offline play or **Join** to connect to a server. On desktop, **Host** opens your local game on TCP port 17850. Joining currently gives you a view of the field with the server's day, time and lighting. Networked characters are coming in [#11](https://github.com/funnansoftware/survive/issues/11).
+
+Use the D-pad or left stick to move through the menu, **A** to choose and **B** to go back. The keyboard equivalents are the arrow keys, Enter and Esc. You can also click or tap. See [multiplayer controls and server setup](docs/networking.md) for connection details.
 
 ## Rainy field
 

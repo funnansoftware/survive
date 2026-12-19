@@ -34,6 +34,7 @@ func _run() -> void:
 	preload("res://tests/hunt_inventory.gd").run(check)
 	preload("res://tests/hunt_stats.gd").run(check)
 	await preload("res://tests/network_probe.gd").run(self, check)
+	await preload("res://tests/main_menu.gd").run(self, check)
 	var field = await _new_field()
 	preload("res://tests/session.gd").run(field, check)
 	_check_art(field)

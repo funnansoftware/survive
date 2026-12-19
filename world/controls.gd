@@ -26,6 +26,12 @@ func _ready() -> void:
 	_bind("east", KEY_D, KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT, JOY_AXIS_LEFT_X, 1.0)
 	_bind("north", KEY_W, KEY_UP, JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1.0)
 	_bind("south", KEY_S, KEY_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1.0)
+	# Accept and cancel can be keyboard-only even when the D-pad is mapped.
+	for action in ["ui_accept", "ui_cancel"]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = JOY_BUTTON_A if action == "ui_accept" else JOY_BUTTON_B
+		if not InputMap.action_has_event(action, event):
+			InputMap.action_add_event(action, event)
 
 
 func _bind(action: String, letter: Key, arrow: Key, button: JoyButton, axis: JoyAxis, sign_value: float) -> void:
