@@ -445,7 +445,7 @@ func make_noise(point: Vector2, radius: float) -> void:
 			animal.brain.investigate(point)
 
 
-func _roam(delta: float) -> void:
+func roam(delta: float, traveller: Vector2) -> void:
 	var night := _night()
 	for id: int in animals:
 		if not rules.hp_for(id):
@@ -462,8 +462,8 @@ func _roam(delta: float) -> void:
 			if rules.hp_for(other):
 				others.append(body_for(other).position)
 		var was := animal.brain.action
-		animal.brain.advance(delta, night, _player.position, _barriers, others)
-		if animal.brain.action == "howl" and was != "howl" and _player.position.distance_to(animal.body.position) < 300:
+		animal.brain.advance(delta, night, traveller, _barriers, others)
+		if animal.brain.action == "howl" and was != "howl" and traveller.distance_to(animal.body.position) < 300:
 			_audio.cue("howl")
 		if animal.observe(night, true, _obstacles) and sneaking:
 			queue_redraw()
@@ -556,7 +556,7 @@ func advance(delta: float) -> void:
 		if notice_time > 0:
 			notice_time = maxf(0.0, notice_time - delta)
 			_field.hud.queue_redraw()
-		_roam(delta)
+		roam(delta, _player.position)
 		if not _field.gathering.busy:
 			_watch()
 	if locked:

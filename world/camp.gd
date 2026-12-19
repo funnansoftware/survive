@@ -245,17 +245,21 @@ func advance(delta: float) -> void:
 		_field.hud.queue_redraw()
 	elif not _field.hud.open and not _field.encounter.active:
 		var hours := delta / SECONDS_PER_HOUR
-		var before: float = _field.daylight.total_hours
 		var fight = _field.encounter
 		var hungry: bool = fight.rules.hungry()
 		var level: int = fight.rules.exhaustion
 		fight.rules.advance_hours(hours)
-		_field.daylight.advance(hours)
-		_dawn(before)
+		advance_world(hours)
 		if level < fight.rules.exhaustion:
 			fight._notify("Out of food   •   Exhaustion %d" % fight.rules.exhaustion, Color("ff9c75"))
 		elif not hungry and fight.rules.hungry():
 			fight._notify("Hungry   •   Eat from your pack")
+
+
+func advance_world(hours: float) -> void:
+	var before: float = _field.daylight.total_hours
+	_field.daylight.advance(hours)
+	_dawn(before)
 
 
 func pose() -> void:

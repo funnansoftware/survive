@@ -169,7 +169,7 @@ func _move(delta: float, player: Vector2, obstacles: Array[Rect2], others: Array
 func _blocker(feet: Vector2, player: Vector2, obstacles: Array[Rect2], others: Array[Vector2]) -> Rect2:
 	var footprint := Rect2(feet - HALF, HALF * 2)
 	var traveller := Rect2(player - Vector2(6, 6), Vector2(12, 12))
-	if footprint.intersects(traveller):
+	if player.is_finite() and footprint.intersects(traveller):
 		return traveller.grow_individual(HALF.x, HALF.y, HALF.x, HALF.y)
 	for other in others:
 		if other.is_finite() and footprint.intersects(Rect2(other - HALF, HALF * 2)):

@@ -41,15 +41,18 @@ def run_godot(executable, args, scratch, env=None):
     errors = [line for line in messages.splitlines() if "ERROR:" in line]
     if result.returncode or errors:
         raise RuntimeError(f"Godot returned {result.returncode}. " + "\n".join(errors[:10]))
+    return messages
 
 
-def smoke(executable, args, scratch, fixture):
+def smoke(executable, args, scratch, fixture, expect_server=False):
     marker = scratch / "scene-ready.txt"
     marker.unlink(missing_ok=True)
     env = dict(os.environ, SURVIVE_CI_SMOKE="1")
     if fixture:
         env["SURVIVE_CI_READY_FILE"] = str(marker)
-    run_godot(executable, [*args, "--quit-after", "8"], scratch, env)
+    messages = run_godot(executable, [*args, "--quit-after", "8"], scratch, env)
+    if expect_server and "SESSION ready mode=server authority=true" not in messages:
+        raise RuntimeError("The dedicated server did not start the authoritative field")
     if fixture and (not marker.is_file() or marker.read_text().strip() != "ready"):
         raise RuntimeError("The exported or source fixture did not load its main scene")
 
@@ -120,7 +123,7 @@ def export_target(godot, project, target, output, scratch, fixture):
     if target.startswith("linux"):
         native = native and platform.machine().lower() in {"x86_64", "amd64"}
     if native:
-        smoke(executable, [], scratch, fixture)
+        smoke(executable, [], scratch, fixture, expect_server=target == "linux-server" and project == ROOT)
     add_notices(output)
 
 
@@ -150,6 +153,8 @@ def network_probe(godot, scratch):
     shutil.copytree(ROOT / "tests" / "network", project / "network")
     shutil.copy2(ROOT / "export_presets.cfg", project)
     settings = (ROOT / "project.godot").read_text(encoding="utf-8")
+    # The standalone #6 experiment supplies its own peer and has no game services.
+    settings = re.sub(r"(?ms)^\[autoload\].*?(?=^\[|\Z)", "", settings)
     settings, count = re.subn(r"(?m)^run/main_scene=.*$", 'run/main_scene="res://network/probe.tscn"', settings)
     if count != 1:
         raise RuntimeError("Expected one main scene in project.godot")
@@ -197,7 +202,8 @@ def main():
         if args.command == "test":
             smoke(godot, ["--path", project], scratch, fixture)
             subprocess.run([sys.executable, "-B", "-m", "unittest", "discover",
-                            "-s", str(ROOT / "tests"), "-p", "test_*.py"], check=True)
+                            "-s", str(ROOT / "tests"), "-p", "test_*.py"], check=True,
+                           env=dict(os.environ, SURVIVE_TEST_GODOT=str(godot)) if not fixture else None)
             if (project / "tests" / "run.gd").is_file():
                 run_godot(godot, ["--path", project, "--script", "res://tests/run.gd"], scratch)
             return

@@ -4,6 +4,7 @@ const EastTrail := preload("res://world/east_trail.gd")
 const Daylight := preload("res://world/daylight.gd")
 const Camp := preload("res://world/camp.gd")
 const FieldSave := preload("res://world/field_save.gd")
+const SessionType := preload("res://network/session.gd")
 const Hero := preload("res://actors/hero.gd")
 const Pack := preload("res://world/inventory.gd")
 const WATER := preload("res://art/field/water.png")
@@ -13,6 +14,7 @@ const FOLLOW_RATE := 7.0
 const FOCUS := Vector2(0, -13)
 const FOOTFALL := Hero.STRIDE / 2.0
 
+@onready var session: SessionType = get_node("/root/Session")
 @onready var player: CharacterBody2D = $Actors/Player
 @onready var camera: Camera2D = $Camera2D
 @onready var size: Vector2 = $Ground.texture.get_size()
@@ -54,6 +56,8 @@ func _ready() -> void:
 	trail = EastTrail.new(self)
 	daylight = Daylight.new(self)
 	camp = Camp.new(self)
+	if not session.has_local_player():
+		save_path = ""
 	save = FieldSave.new(self, save_path)
 	hud.setup(gathering, controls, encounter, camp)
 	rain.setup(WATER)
@@ -78,10 +82,47 @@ func _ready() -> void:
 	tint.material = shade
 	$Interface.add_child(tint)
 	$Interface.move_child(tint, 0)
+	if not session.has_local_player():
+		_disable_local_player()
+	if session.mode == SessionType.Mode.CLIENT:
+		_watch_server()
+	elif session.is_authority():
+		session.publish_clock(daylight.total_hours)
+
+
+func _disable_local_player() -> void:
+	player.hide()
+	player.collision_layer = 0
+	player.collision_mask = 0
+	reflection.hide()
+	$Scenery.set_physics_process(false)
+	$Audio.set_muted(true)
+	hud.set_process(false)
+	hud.visible = session.mode == SessionType.Mode.CLIENT
+	for node in [controls, gathering]:
+		node.hide()
+		node.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+# Until players and wildlife are replicated, only show the shared clock and sky.
+func _watch_server() -> void:
+	for animal in encounter.animals.values():
+		animal.body.hide()
+		animal.reflection.hide()
+	hud.show_connection("Connecting..." if session.failure.is_empty() else session.failure)
+	session.failed.connect(hud.show_connection)
+	session.clock_received.connect(_receive_clock)
+	if session.failure.is_empty() and session.clock_hours >= 0:
+		_receive_clock(session.clock_hours)
+
+
+func _receive_clock(hours: float) -> void:
+	daylight.advance(hours - daylight.total_hours)
+	hud.show_connection("Connected", true)
 
 
 func _interact() -> void:
-	if hud.open or encounter.active or camp.resting > 0 or gathering.busy:
+	if not session.has_local_player() or hud.open or encounter.active or camp.resting > 0 or gathering.busy:
 		return
 	if hud.campsite.focused():
 		hud.campsite.open_rest()
@@ -90,6 +131,8 @@ func _interact() -> void:
 
 
 func new_game() -> void:
+	if not session.has_local_player():
+		return
 	if closing or get_tree().current_scene != self or not save.clear_progress():
 		encounter._notify("Could not start a new game")
 		return
@@ -145,6 +188,20 @@ func _follow(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if closing:
 		return
+	if session.has_local_player():
+		_advance_player(delta)
+	elif session.is_authority():
+		encounter.roam(delta, Vector2.INF)
+		camp.advance_world(delta / Camp.SECONDS_PER_HOUR)
+	if session.is_authority():
+		session.publish_clock(daylight.total_hours)
+	if session.mode != SessionType.Mode.SERVER:
+		_follow(delta)
+		var view := get_viewport_rect().size / camera.zoom
+		rain.advance(delta, Rect2(camera.position - view * 0.5, view))
+
+
+func _advance_player(delta: float) -> void:
 	var before := player.position
 	var speed := SNEAK_SPEED if encounter.sneaking else WALK_SPEED
 	speed *= trail.pace(before)
@@ -163,9 +220,6 @@ func _physics_process(delta: float) -> void:
 	if not encounter.active:
 		gathering.advance(delta, hero, reflection, not movement.is_zero_approx())
 	save.advance(delta, player.position != before)
-	_follow(delta)
-	var view := get_viewport_rect().size / camera.zoom
-	rain.advance(delta, Rect2(camera.position - view * 0.5, view))
 
 
 func _update_pose(before: Vector2, delta: float) -> void:

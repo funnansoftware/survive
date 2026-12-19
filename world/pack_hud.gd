@@ -130,6 +130,8 @@ var _ate := 0.0
 var _food_added := 0
 var _clock_minute := -1
 var _clock_hint := ""
+var _connection := ""
+var _show_server_time := false
 
 
 func setup(gathering: Gathering, controls, field_encounter, camp) -> void:
@@ -793,8 +795,32 @@ func _hint(keys: String, pad: String) -> String:
 	return [ "", keys, pad ][_device]
 
 
+func show_connection(message: String, show_time := false) -> void:
+	_connection = message
+	_show_server_time = show_time
+	queue_redraw()
+
+
+func _draw_connection() -> void:
+	var text := _connection
+	var daylight = encounter.get_parent().daylight
+	if _show_server_time:
+		text += "   •   Day %d   %s" % [daylight.day, TimeHUD.time_text(daylight.hour)]
+	var width := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	width += 44 if _show_server_time else 24
+	var rect := Rect2(floorf((get_viewport_rect().size.x - width) / 2), 9, width, 27)
+	_box(rect)
+	if _show_server_time:
+		TimeHUD.symbol(self, rect.position + Vector2(9, 6), daylight.hour)
+		rect = rect.grow_individual(-20, 0, 0, 0)
+	_center(rect, text, _colors.heading)
+
+
 func _draw() -> void:
 	if not _field:
+		return
+	if _connection:
+		_draw_connection()
 		return
 	if _menu == Menu.PLACE:
 		campsite.draw_placement()
