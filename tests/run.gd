@@ -33,6 +33,7 @@ func _run() -> void:
 	preload("res://tests/wildlife.gd").run(check)
 	preload("res://tests/hunt_inventory.gd").run(check)
 	preload("res://tests/hunt_stats.gd").run(check)
+	await preload("res://tests/network_probe.gd").run(self, check)
 	var field = await _new_field()
 	_check_art(field)
 	_check_grove(field)

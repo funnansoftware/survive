@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import stat
 import subprocess
@@ -143,10 +144,35 @@ def archive_tree(directory, target):
                     shutil.copyfileobj(source, dest)
 
 
+def network_probe(godot, scratch):
+    """Export only the transport experiment with the game's real presets."""
+    project = scratch / "probe"
+    shutil.copytree(ROOT / "tests" / "network", project / "network")
+    shutil.copy2(ROOT / "export_presets.cfg", project)
+    settings = (ROOT / "project.godot").read_text(encoding="utf-8")
+    settings, count = re.subn(r"(?m)^run/main_scene=.*$", 'run/main_scene="res://network/probe.tscn"', settings)
+    if count != 1:
+        raise RuntimeError("Expected one main scene in project.godot")
+    (project / "project.godot").write_text(settings, encoding="utf-8")
+    for asset in ("icon.svg", "ui/field.fnt", "ui/field.png"):
+        dest = project / "art" / asset
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / "art" / asset, dest)
+    run_godot(godot, ["--path", project, "--import"], scratch)
+    # Keep the previous pair intact if either export fails.
+    staging = scratch / "exports"
+    for target in ("linux-server", "web"):
+        export_target(godot, project, target, staging / target, scratch, False)
+    (staging / ".gdignore").touch()
+    shutil.copytree(staging, ROOT / "dist" / "probe", dirs_exist_ok=True)
+    print("Network probe exported to dist/probe/")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("test")
+    commands.add_parser("probe", help="Export the standalone WebSocket experiment")
     package = commands.add_parser("package")
     package.add_argument("target", choices=["android", "linux", "windows", "macos", "web", "steam"])
     args = parser.parse_args()
@@ -156,6 +182,9 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="survive-ci-") as work:
         scratch = Path(work)
+        if args.command == "probe":
+            network_probe(godot, scratch)
+            return
         fixture = not (ROOT / "project.godot").is_file()
         project = ROOT
         if fixture:

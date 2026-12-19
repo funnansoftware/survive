@@ -2,6 +2,8 @@
 
 Survive is a top-down, pixel-art survival crafting game from Funnan Software. Players will clear and rebuild a city for returning residents. The intended targets are Windows, macOS, Linux, Steam Deck, Android, and the web, with a self-hosted multiplayer server.
 
+The field currently supports solo play. The [multiplayer experiment](docs/networking.md) lets desktop and browser clients move squares together on a Linux server and tests offline play in a browser tab.
+
 ## Rainy field
 
 The first playable scene is an exploration prototype. Walk east from the crossroads to see the traveller reflected in the large puddle. Rain and boots make separate rings. Head southwest from the crossroads, then west across the damp wheel ruts. The clay holds alternating boot prints for up to 24 seconds. Boots track mud for four more steps or until rinsed in clear water. Walk north from the mud to brush through cattails and tall grass. Blades part around you in the middle of a clump. Grazing an edge shifts only the nearby stems. The camera eases to a stop at the map edges.
