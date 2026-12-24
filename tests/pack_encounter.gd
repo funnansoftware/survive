@@ -31,15 +31,20 @@ static func _select(field, check: Callable) -> void:
 		var dice = fight.dice_for(id)
 		check.call(dice.rolling and dice.faces == PackedInt32Array([fight.duel.roll_for(id)]),
 			"Each participant rolls its own initiative die.")
+	var last := Initiative.slot(fight.hud_frame(), 2, 3, false)
+	FightTests._tap(field, last.get_center())
+	check.call(FightTests._centered(field, Actor.DUSK) and fight.locked and fight.duel.target == Actor.SILVER,
+		"While rolling, follow the displayed portrait order without changing targets.")
 	FightTests._finish(fight, check)
 	var duel = fight.duel
 	check.call(duel.turn_order == [Actor.FIGHTER, Actor.DUSK, Actor.SILVER]
 		and duel.target == Actor.SILVER, "The first target can act last in initiative.")
-	field._follow(5.0)
-	field.camera.force_update_scroll()
+	check.call(FightTests._centered(field, Actor.FIGHTER),
+		"The first turn takes the camera back from a portrait tapped during initiative.")
 	var slot := Initiative.slot(fight.hud_frame(), duel.turn_order.find(Actor.DUSK), 3, false)
 	FightTests._tap(field, slot.get_center())
-	check.call(duel.target == Actor.DUSK and not field.hud.open, "Tap the other wolf's portrait to target it.")
+	check.call(FightTests._centered(field, Actor.DUSK) and duel.target == Actor.DUSK and not field.hud.open,
+		"Tap the other wolf's portrait to center and target it.")
 	FightTests._pad(field, JOY_BUTTON_LEFT_SHOULDER)
 	check.call(duel.target == Actor.SILVER, "The controller cycles through living opponents.")
 	var body: Vector2 = fight.body_for(Actor.DUSK).get_global_transform_with_canvas().origin
@@ -49,13 +54,28 @@ static func _select(field, check: Callable) -> void:
 
 
 static func run(tree, check: Callable) -> void:
-	var field = CampTests._open(tree, "")
+	var phone := SubViewport.new()
+	phone.size = Vector2i(270, 480)
+	tree.root.add_child(phone)
+	var field = load("res://world/field.tscn").instantiate()
+	field.save_path = ""
+	phone.add_child(field)
 	_start(field, false)
 	var fight = field.encounter
 	check.call(fight.duel.enemies.keys() == [Actor.SILVER],
 		"A nearby wolf facing away can miss the initial encounter.")
+	field._follow(5.0)
+	var overview: Vector2 = field.camera.position
 	FightTests._finish(fight, check)
-	field.queue_free()
+	check.call(FightTests._centered(field, Actor.FIGHTER), "Center the opening turn on a tall screen.")
+	var wolf := Initiative.slot(fight.hud_frame(), 1, 2, false)
+	FightTests._tap(field, wolf.get_center())
+	check.call(FightTests._centered(field, Actor.SILVER), "Center the wolf on a tall screen above the usual grid center.")
+	FightTests._tap(field, field.hud.battle.button(fight.Action.DODGE).get_center())
+	field._follow(5.0)
+	check.call(field.camera.position == overview and not fight.duel.action,
+		"Choosing an action restores the full grid and its portrait offset.")
+	phone.queue_free()
 	await tree.process_frame
 
 	var path := "user://pack-test-%d-%d.sav" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -73,6 +93,7 @@ static func run(tree, check: Callable) -> void:
 	check.call(fight.active and fight.snapshot() == before and fight.duel.target == Actor.DUSK,
 		"Reload the same combatants, grid, initiative, target, action budget and dice stream.")
 	if fight.active:
+		check.call(FightTests._centered(field, Actor.FIGHTER), "Resume the saved turn centered on the Fighter.")
 		FightTests._tap(field, field.hud.battle.button(fight.Action.ATTACK).get_center())
 		FightTests._finish(fight, check)
 		check.call(fight.active and fight.rules.hp_for(Actor.DUSK) == 0

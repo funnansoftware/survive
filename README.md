@@ -155,7 +155,9 @@ On tall screens the camera frames the fight in the lower part of the display. Th
 
 Read the portraits above the grid from left to right for initiative order. Unaware animals stay out. At the end of your turn a nearby wolf can howl for its packmate. Animals that notice you or hear a strike can join with their own roll. A newcomer whose turn has passed waits for the next round. The larger portrait with the gold arrow shows whose turn it is. Reactions leave the arrow in place.
 
-The same translucent red tint rises from the bottom of each portrait as that combatant takes damage and recedes as they heal. The bar shows the selected enemy on your turn and the acting enemy on its turn. Red brackets mark the target portrait. Tap either Fighter portrait on your turn to open the sheet.
+The camera centers on each combatant at the start of their turn and follows them as they move. Tap any initiative portrait to look at another combatant, even during movement or a dice roll. On your turn, tap an empty area outside the grid to see the whole battlefield. To open the character sheet, tap the Fighter portrait on the left.
+
+The same translucent red tint rises from the bottom of each portrait as that combatant takes damage and recedes as they heal. The bar shows the selected enemy on your turn and the acting enemy on its turn. Red brackets mark the target portrait.
 
 The action bar shows the round, remaining movement and a hint. During a roll, the result takes the place of that text.
 

@@ -95,12 +95,17 @@ static func _enemy(hud, frame: Rect2, name: String, hp: int, maximum: int) -> vo
 		hud.draw_texture_rect_region(SHEET, Rect2(p - FINIAL.size / 2, size), FINIAL)
 
 
-static func draw(hud, frame: Rect2, duel: Duel, preparing: bool) -> void:
+static func display_order(duel: Duel, preparing: bool) -> Array[int]:
 	# Keep a stable order until the initiative dice have landed.
 	var order := duel.turn_order
 	if preparing:
 		order = order.duplicate()
 		order.sort()
+	return order
+
+
+static func draw(hud, frame: Rect2, duel: Duel, preparing: bool) -> void:
+	var order := display_order(duel, preparing)
 	var choosing := not preparing and duel.player_turn and duel.enemies.size() > 1
 	for i in order.size():
 		var active := not preparing and i == duel.turn_index

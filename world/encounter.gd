@@ -42,6 +42,7 @@ var locked: bool:
 var cleared: bool:
 	get: return not active and rules.boar_hp == 0
 var preparing := false
+var camera_actor := -1
 var fighter_dice := RollDisplay.new()
 var animals: Dictionary[int, Animal] = {}
 var boar_dice: RollDisplay
@@ -777,6 +778,7 @@ func cycle_target() -> void:
 
 
 func _ready_player() -> void:
+	camera_actor = Actor.FIGHTER
 	_warning = NO_CELL
 	cursor = NO_CELL
 	selected = -1
@@ -909,6 +911,9 @@ func _warn(path: Array[Vector2i], destination: Vector2i) -> bool:
 
 
 func _walk(path: Array[Vector2i]) -> void:
+	# Follow the mover once per route so a portrait tap can override the camera mid-walk.
+	if not path.is_empty():
+		camera_actor = duel.current_id()
 	for next in path:
 		for id in duel.reactors(duel.player, next):
 			await _attack(false, id)
@@ -987,6 +992,7 @@ func _enemy_turn() -> void:
 	reach.clear()
 	while active and not duel.player_turn:
 		var id := duel.current_id()
+		camera_actor = id
 		_performer = id
 		if rules.hp_for(id) <= RETREAT_HP:
 			await _retreat(id)
@@ -1069,6 +1075,7 @@ func _float(where: Vector2, label: String, color: Color) -> void:
 
 
 func _leave() -> void:
+	camera_actor = -1
 	duel = null
 	_field.save.request()
 	fighter_dice.clear()

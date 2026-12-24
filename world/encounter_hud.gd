@@ -65,26 +65,33 @@ func _tap_board(point: Vector2) -> void:
 	encounter.move_to(cell)
 
 
+func _tap_initiative(point: Vector2) -> bool:
+	var frame := encounter.hud_frame()
+	var order := Initiative.display_order(encounter.duel, encounter.preparing)
+	for i in order.size():
+		var active := not encounter.preparing and i == encounter.duel.turn_index
+		if Initiative.slot(frame, i, order.size(), active).grow(2).has_point(point):
+			encounter.camera_actor = order[i]
+			if order[i] != FIGHTER:
+				encounter.select_target(order[i])
+			return true
+	return false
+
+
 func handle(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> void:
+	# Looking around is safe even while a roll or an enemy turn locks actions.
+	if tapped and _tap_initiative(event.position):
+		return
 	if encounter.locked:
 		return
+	if tapped or key != KEY_NONE or pad != JOY_BUTTON_INVALID:
+		encounter.camera_actor = -1
 	if tapped:
 		for i in ACTIONS.size():
 			if button(i).grow(1).has_point(event.position):
 				encounter.act(i)
 				return
-		var duel := encounter.duel
-		var frame := encounter.hud_frame()
-		for i in duel.turn_order.size():
-			var slot := Initiative.slot(frame, i, duel.turn_order.size(), i == duel.turn_index)
-			if slot.grow(2).has_point(event.position):
-				var actor: int = duel.turn_order[i]
-				if actor == FIGHTER:
-					hud.toggle(hud.Menu.SHEET, 0)
-				else:
-					encounter.select_target(actor)
-				return
-		if not _area().has_point(event.position) and event.position.y > Initiative.bottom(frame):
+		if not _area().has_point(event.position) and event.position.y > Initiative.bottom(encounter.hud_frame()):
 			_tap_board(encounter.get_global_transform_with_canvas().affine_inverse() * event.position)
 		return
 	if key == KEY_TAB or pad == JOY_BUTTON_LEFT_SHOULDER:

@@ -206,11 +206,14 @@ func _follow(delta: float) -> void:
 	var zoom_factor := maxf(1.0, maxf(view.x / size.x, view.y / size.y))
 	camera.zoom = Vector2.ONE * zoom_factor
 	var half := (view / (2.0 * zoom_factor)).ceil().min(size * 0.5)
-	var target: Vector2 = encounter.focus() if encounter.active else player.position + FOCUS
-	if encounter.active:
-		target.y -= encounter.camera_offset(view.y) / zoom_factor
-	else:
+	var target := player.position + FOCUS
+	if not encounter.active:
 		target.x += encounter.field_lookahead(half.x)
+	elif encounter.camera_actor in encounter.duel.turn_order:
+		target = encounter.body_for(encounter.camera_actor).position + FOCUS
+	else:
+		target = encounter.focus()
+		target.y -= encounter.camera_offset(view.y) / zoom_factor
 	var goal := target.clamp(half, size - half)
 	# On rotation the old portrait offset could put the grid under the buttons.
 	if encounter.active and delta == 0.0:

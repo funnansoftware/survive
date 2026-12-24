@@ -99,7 +99,22 @@ static func _retreat(field, check: Callable) -> void:
 	var dusk = fight.animals[Actor.DUSK]
 	var distance: float = dusk.body.position.distance_to(field.player.position)
 	fight.act(fight.Action.END)
+	check.call(FightTests._centered(field, Actor.DUSK), "Center Dusk Wolf before it retreats.")
+	var fighter := FightTests.Initiative.slot(fight.hud_frame(), 0, 3, false)
+	FightTests._tap(field, fighter.get_center())
+	check.call(FightTests._centered(field, Actor.FIGHTER), "Inspect the Fighter before the wolf runs.")
+	fight.advance(0.4)
+	fight.advance(0.05)
+	check.call(fight._motion == "run" and FightTests._centered(field, Actor.DUSK),
+		"Resume following the active wolf as it runs away.")
+	for i in 20:
+		if fight.duel.current_id() != Actor.DUSK:
+			break
+		fight.advance(0.2)
+	check.call(fight.duel.current_id() == Actor.SILVER and FightTests._centered(field, Actor.SILVER),
+		"Follow the next wolf when the retreat changes initiative.")
 	FightTests._finish(fight, check)
+	check.call(FightTests._centered(field, Actor.FIGHTER), "Return to the Fighter at the start of the next round.")
 	check.call(dusk.brain.fleeing and fight.rules.hp_for(Actor.DUSK) == 2
 		and dusk.body.position.distance_to(field.player.position) > distance,
 		"A wounded wolf runs away alive on its turn.")

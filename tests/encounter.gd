@@ -18,6 +18,23 @@ static func _tap(field, point: Vector2) -> void:
 		field.controls._input(touch)
 
 
+static func _click(field, point: Vector2) -> void:
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = point
+	for pressed in [true, false]:
+		mouse.pressed = pressed
+		field.controls._input(mouse)
+
+
+static func _centered(field, actor: int) -> bool:
+	field._follow(5.0)
+	field.camera.force_update_scroll()
+	var body = field.encounter.body_for(actor)
+	var center: Vector2 = body.get_global_transform_with_canvas() * field.FOCUS
+	return center.distance_to(field.get_viewport_rect().get_center()) < 1.0
+
+
 static func _finish(encounter, check: Callable) -> void:
 	# Advance each pending animation through the same signal as the field clock.
 	for i in 60:
@@ -365,16 +382,15 @@ static func _test_turn(field, check: Callable) -> void:
 	if duel == null:
 		return
 	var feet: int = duel.feet
-	var frame: Rect2 = encounter.hud_frame()
-	var first := Initiative.slot(frame, 0, 2, true)
-	var second := Initiative.slot(frame, 1, 2, false)
+	var second := Initiative.slot(encounter.hud_frame(), 1, 2, false)
 	var hint: String = encounter.hint
-	_tap(field, second.get_center())
-	check.call(not hud.open and encounter.hint == hint and duel.action and not encounter.locked,
-		"Tapping the boar portrait does not attack or select a tile.")
+	_click(field, second.get_center())
+	check.call(_centered(field, Encounter.Actor.BOAR) and not hud.open and encounter.hint == hint
+		and duel.action and not encounter.locked, "Clicking the current target centers the boar without attacking.")
+	var first := Initiative.slot(encounter.hud_frame(), 0, 2, true)
 	_tap(field, first.get_center())
-	check.call(hud.open and hud.sheet_member == 0, "The Fighter's initiative portrait opens the sheet.")
-	_pad(field, JOY_BUTTON_B)
+	check.call(_centered(field, Encounter.Actor.FIGHTER) and not hud.open,
+		"The Fighter's initiative portrait centers the Fighter and leaves the field visible.")
 	_tap(field, hud._portrait().get_center())
 	check.call(hud.open and hud.sheet_member == 0, "The portrait opens the fighter sheet during a turn.")
 	_pad(field, JOY_BUTTON_B)
@@ -385,13 +401,22 @@ static func _test_turn(field, check: Callable) -> void:
 	_pad(field, JOY_BUTTON_B)
 	check.call(not hud.open and not field.get_tree().quit_on_go_back, "Leave combat input captured after the sheet closes.")
 	var step: Vector2i = duel.player + Vector2i.LEFT
+	var start_x: float = field.camera.position.x
 	_pad(field, JOY_BUTTON_DPAD_UP)
 	_pad(field, JOY_BUTTON_DPAD_LEFT)
 	_pad(field, JOY_BUTTON_A)
+	encounter.advance(0.07)
+	_pad(field, JOY_BUTTON_DPAD_RIGHT)
+	field._follow(0.07)
+	check.call(field.camera.position.x < start_x and field.camera.position.x > field.player.position.x
+		and _centered(field, Encounter.Actor.FIGHTER), "Follow the walking Fighter even if another input is ignored.")
 	_finish(encounter, check)
 	check.call(field.player.position == encounter.point(step) and duel.feet == 25 and duel.action,
 		"A five-foot step on the road preserves the action.")
 	_pad(field, JOY_BUTTON_X)
+	encounter.advance(0.07)
+	check.call(encounter._motion == "walk" and _centered(field, Encounter.Actor.FIGHTER),
+		"Follow the Fighter while approaching an attack target.")
 	for i in 10:
 		if encounter.fighter_dice.visible and not encounter.fighter_dice.rolling:
 			break
@@ -404,6 +429,7 @@ static func _test_turn(field, check: Callable) -> void:
 	check.call(duel.adjacent() and encounter.rules.boar_hp == 7 and not duel.action and duel.bonus,
 		"Attack closes the gap and spends only the action.")
 	_pad(field, JOY_BUTTON_A)
+	check.call(_centered(field, Encounter.Actor.BOAR), "End turn centers the boar before its attack.")
 	for i in 10:
 		if encounter.boar_dice.visible and not encounter.boar_dice.rolling:
 			break
@@ -426,8 +452,9 @@ static func _test_turn(field, check: Callable) -> void:
 	check.call(encounter.rules.reaction and not encounter.locked and encounter.cursor == away,
 		"Warn before leaving melee reach.")
 	encounter.move_to(away)
-	check.call(encounter.boar_dice.rolling and duel.turn_index == 0 and duel.player_turn,
-		"A boar reaction does not steal the active marker from the Fighter.")
+	check.call(encounter.boar_dice.rolling and duel.turn_index == 0 and duel.player_turn
+		and encounter.camera_actor != Encounter.Actor.BOAR,
+		"A boar reaction leaves the camera and turn marker alone.")
 	_finish(encounter, check)
 	check.call(not encounter.rules.reaction and duel.player == away,
 		"The confirmed move resolves exactly one opportunity attack.")
@@ -458,8 +485,8 @@ static func _test_pursuit(tree, field, check: Callable) -> void:
 	check.call(encounter.duel.turn_index == 1, "The Fighter acts second when the boar wins.")
 	var slot := Initiative.slot(encounter.hud_frame(), 1, 2, true)
 	_tap(field, slot.get_center())
-	check.call(field.hud.open and field.hud.sheet_member == 0, "Sheet taps follow the Fighter into slot two.")
-	_pad(field, JOY_BUTTON_B)
+	check.call(_centered(field, Encounter.Actor.FIGHTER) and not field.hud.open,
+		"Camera taps follow the Fighter into slot two when the boar wins initiative.")
 	var pursued: Vector2 = encounter._animal.position
 	encounter.act(Encounter.Action.FLEE)
 	encounter.advance(0.2)
