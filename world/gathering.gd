@@ -417,7 +417,7 @@ func _drop_point() -> Vector2:
 		var point := (_player.position + Vector2.DOWN.rotated(i * TAU / 8) * 25).round()
 		if not Rect2(Vector2(12, 24), _bounds - Vector2(24, 25)).has_point(point):
 			continue
-		if get_parent().trail.reserved(point):
+		if get_parent().trail.reserved(point) or get_parent().home.SITE.grow(6).has_point(point):
 			continue
 		var clear := true
 		for fire in camp_sites:

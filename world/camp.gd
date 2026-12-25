@@ -18,6 +18,7 @@ var _barriers := -1
 var resting := 0.0
 var _rest_result := ""
 var _long_rest := false
+var _rest_point := Vector2.ZERO
 
 
 func _init(field: Node2D) -> void:
@@ -54,13 +55,23 @@ func _blocked(point: Vector2) -> bool:
 
 func site_error(point: Vector2) -> String:
 	var feet: Vector2 = _field.player.position
-	if not point.is_finite() or not _inside_map(point):
-		return "Stay inside the field"
-	if _field.trail.reserved(point):
-		return "Leave the crossing and beacon clear"
 	if feet.distance_to(point) > BUILD_RANGE:
 		return "Choose a closer spot"
-	if feet.distance_to(point) < 22 or _field.encounter.SPAWN.distance_to(point) < 21:
+	if feet.distance_to(point) < 22:
+		return "Leave room to stand"
+	if _blocked(point):
+		return "The way is blocked"
+	return _ground_error(point)
+
+
+func _ground_error(point: Vector2) -> String:
+	if not point.is_finite() or not _inside_map(point):
+		return "Stay inside the field"
+	if _field.home.SITE.grow(20).has_point(point):
+		return "Leave the homestead clear"
+	if _field.trail.reserved(point):
+		return "Leave the crossing and beacon clear"
+	if _field.encounter.SPAWN.distance_to(point) < 21:
 		return "Leave room to stand"
 	for other in _sites:
 		if point.distance_to(other) < 44:
@@ -76,8 +87,6 @@ func site_error(point: Vector2) -> String:
 	for obstacle: Rect2 in _field.encounter._obstacles:
 		if obstacle.grow_individual(18, 10, 18, 10).has_point(point):
 			return "Leave space by the obstacle"
-	if _blocked(point):
-		return "The way is blocked"
 	for site in _field.gathering._sites:
 		if point.distance_squared_to(site.sprite.position) < 22 * 22:
 			return "Clear the spot first"
@@ -85,6 +94,30 @@ func site_error(point: Vector2) -> String:
 		if point.distance_squared_to(tree) < 24 * 24:
 			return "Leave space by the tree"
 	return ""
+
+
+# A fire placed before this site existed must remain usable, and must not
+# end up underneath a new wall. Move only conflicting fires, once on load.
+func restore_sites(sites: Array, player: Vector2) -> void:
+	var displaced: Array[Vector2] = []
+	for point: Vector2 in sites:
+		if _field.home.SITE.grow(20).has_point(point):
+			displaced.append(point)
+		else:
+			spawn(point)
+	for origin in displaced:
+		spawn(_nearby_ground(origin, player))
+	if not displaced.is_empty():
+		_field.encounter._notify("Camp moved clear of the homestead")
+
+
+func _nearby_ground(origin: Vector2, player: Vector2) -> Vector2:
+	for radius in range(12, 600, 12):
+		for step in 36:
+			var point := (origin + Vector2.DOWN.rotated(step * TAU / 36) * radius).round()
+			if point.distance_to(player) >= 24 and _ground_error(point).is_empty():
+				return point
+	return origin
 
 
 func suggested_site() -> Vector2:
@@ -150,11 +183,14 @@ func update_nearest(force := false) -> void:
 	_field.hud.queue_redraw()
 
 
-func rest_error() -> String:
+func rest_error(at_bed := false) -> String:
 	var fight = _field.encounter
 	if fight.active or _field.gathering.busy or resting > 0.0:
 		return "Finish your action first"
-	if not nearest.is_finite() or _field.player.position.distance_to(nearest) > REACH or _blocked(nearest):
+	if at_bed:
+		if not _field.home.at_bed():
+			return "Move closer to the bed"
+	elif not nearest.is_finite() or _field.player.position.distance_to(nearest) > REACH or _blocked(nearest):
 		return "Move closer to the fire"
 	for id: int in fight.animals:
 		if fight.rules.hp_for(id) and fight.body_for(id).position.distance_to(_field.player.position) <= fight.animals[id].radius:
@@ -196,8 +232,8 @@ func _dawn(before: float) -> void:
 		_field.gathering.regrow()
 
 
-func rest(long_rest: bool, use_die: bool) -> bool:
-	if not rest_error().is_empty():
+func rest(long_rest: bool, use_die: bool, at_bed := false) -> bool:
+	if not rest_error(at_bed).is_empty():
 		return false
 	var fight = _field.encounter
 	var prior: int = fight.rules.exhaustion
@@ -206,6 +242,7 @@ func rest(long_rest: bool, use_die: bool) -> bool:
 		return false
 	_field.controls._release()
 	_field.save.request()
+	_rest_point = _field.home.anchor(_field.home.Action.REST) if at_bed else nearest
 	_long_rest = long_rest
 	resting = REST_DURATION
 	var before: float = _field.daylight.total_hours
@@ -263,7 +300,7 @@ func advance_world(hours: float) -> void:
 
 
 func pose() -> void:
-	var direction: Vector2 = nearest - _field.player.position
+	var direction: Vector2 = _rest_point - _field.player.position
 	var progress := 1.0 - resting / REST_DURATION
 	for actor in [_field.hero, _field.reflection]:
 		if _long_rest:

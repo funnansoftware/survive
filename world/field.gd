@@ -1,5 +1,6 @@
 extends Node2D
 ## All coordinates are world pixels. The player's origin is between the boots.
+const Homestead := preload("res://world/homestead.gd")
 const EastTrail := preload("res://world/east_trail.gd")
 const Daylight := preload("res://world/daylight.gd")
 const Camp := preload("res://world/camp.gd")
@@ -34,6 +35,7 @@ var closing := false
 var daylight: Daylight
 var camp: Camp
 var trail: EastTrail
+var home: Homestead
 var save: FieldSave
 var save_path := "" if OS.has_environment("SURVIVE_CI_SMOKE") else "user://field.sav"
 
@@ -57,6 +59,7 @@ func _ready() -> void:
 	trail = EastTrail.new(self)
 	daylight = Daylight.new(self)
 	camp = Camp.new(self)
+	home = Homestead.new(self)
 	if not session.has_local_player():
 		save_path = ""
 	save = FieldSave.new(self, save_path)
@@ -66,6 +69,7 @@ func _ready() -> void:
 	gathering.pack.changed.connect(_equipment_changed)
 	$Scenery.tree_felled.connect(encounter._update_sight)
 	save.load_latest()
+	home.advance(1.0)
 	gathering.pack.changed.connect(save.request)
 	camp.update_nearest()
 	reflection.position = player.position
@@ -149,7 +153,9 @@ func _receive_clock(hours: float) -> void:
 func _interact() -> void:
 	if not session.has_local_player() or hud.open or encounter.active or camp.resting > 0 or gathering.busy:
 		return
-	if hud.campsite.focused():
+	if hud.cottage.focused():
+		hud.cottage.interact()
+	elif hud.campsite.focused():
 		hud.campsite.open_rest()
 	else:
 		gathering.interact()
@@ -207,8 +213,14 @@ func _follow(delta: float) -> void:
 	camera.zoom = Vector2.ONE * zoom_factor
 	var half := (view / (2.0 * zoom_factor)).ceil().min(size * 0.5)
 	var target := player.position + FOCUS
-	if not encounter.active:
+	if hud._menu == hud.Menu.HOME:
+		target = Homestead.CENTER + Vector2(0, 30)
+	elif not encounter.active:
 		target.x += encounter.field_lookahead(half.x)
+		# Keep the roof below the clock when approaching on a short screen.
+		if half.y < 190 and home.stage >= Homestead.Stage.WALLS:
+			var weight := 1.0 - smoothstep(38, 104, player.position.distance_to(Homestead.ENTRY))
+			target.y = lerpf(target.y, minf(target.y, Homestead.CENTER.y + half.y - 134), weight)
 	elif encounter.camera_actor in encounter.duel.turn_order:
 		target = encounter.body_for(encounter.camera_actor).position + FOCUS
 	else:
@@ -223,7 +235,7 @@ func _follow(delta: float) -> void:
 	follow_position = follow_position.clamp(half, size - half)
 	if camera.position != follow_position.round():
 		camera.position = follow_position.round()
-		if camp.nearest.is_finite() or hud._menu == hud.Menu.PLACE:
+		if camp.nearest.is_finite() or home.action() != Homestead.Action.NONE or hud._menu == hud.Menu.PLACE:
 			hud.queue_redraw()
 
 
@@ -257,6 +269,7 @@ func _advance_player(delta: float) -> void:
 	encounter.advance(delta)
 	camp.advance(delta)
 	trail.advance(delta)
+	home.advance(delta)
 	$Audio.update_biome(player.position.x, daylight.hour)
 	_update_pose(before, delta)
 	if not encounter.active:

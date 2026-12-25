@@ -66,6 +66,7 @@ var _action: AudioStreamPlayer
 var _steps: Array[AudioStreamPlayer] = []
 var _cues: Array[AudioStreamPlayer] = []
 var _next_cue := 0
+var _sheltered := false
 var _muted := false
 var _master := DEFAULT_LEVEL
 var _rain_level := DEFAULT_LEVEL
@@ -117,13 +118,19 @@ func set_muted(value: bool) -> void:
 		_apply_levels()
 
 
+func set_sheltered(value: bool) -> void:
+	_sheltered = value
+	if _rain:
+		_mix_loop(_rain, _ambience_gain * (0.32 if _sheltered else 1.0))
+
+
 func _apply_levels() -> void:
 	if not _rain:
 		return
 	var master := 0.0 if _muted else _master / 100.0
 	# Keep the saved rain preference as the level for all outdoor ambience.
 	_ambience_gain = master * _rain_level / 100.0
-	_mix_loop(_rain, _ambience_gain)
+	set_sheltered(_sheltered)
 	_mix_biome()
 	_effects_gain = master * _effects_level / 100.0
 	_mix_loop(_campfire, _effects_gain * _fire_gain)

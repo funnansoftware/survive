@@ -1,5 +1,5 @@
 extends Resource
-## A pack belongs to one traveller. Never mutate the shared item catalogue.
+## Each traveller or storage chest owns its slots. Never mutate the shared item catalogue.
 
 # Item IDs are stored in save files, including dropped stacks.
 enum Item { STICK, STONE, MUSHROOM, BERRIES, CATTAIL, AXE, TIMBER, MEAT, HIDE, BONE, ROAST, STEW, CLOAK }
@@ -9,12 +9,12 @@ const NAMES := [
 ]
 const NOTES := [
 	"A sturdy branch for split rails.",
-	"For axe heads and fire rings.",
+	"For axes, fires and foundations.",
 	"Cook with raw meat for stew.",
 	"Eat for 4 hours of food.",
 	"Strong fibres for tools and rails.",
 	"Chop trees  •  1d6 + 3  •  Vex",
-	"Mend a fence or build a fire.",
+	"For repairs, fires and furniture.",
 	"Cook at a campfire first.",
 	"Make a warm hide cloak.",
 	"A clasp for a hide cloak.",
@@ -165,6 +165,22 @@ func take_slot(index: int) -> Stack:
 	_clear_slot(index)
 	emit_changed()
 	return stack
+
+
+func transfer_to(other: Resource, index: int) -> bool:
+	if not other or other == self or other.get_script() != get_script():
+		return false
+	if index < 0 or index >= slots.size() or not slots[index]:
+		return false
+	var stack := slots[index]
+	if not other.can_add(stack.item, stack.count):
+		return false
+	# Keep callbacks, including autosave, from observing a half-finished move.
+	other._insert(stack.item, stack.count)
+	_clear_slot(index)
+	emit_changed()
+	other.emit_changed()
+	return true
 
 
 func take_food(index: int) -> int:

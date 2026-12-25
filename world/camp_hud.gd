@@ -18,6 +18,7 @@ var product: int:
 var fire_recipe: bool:
 	get: return product == -1
 var cooking := false
+var at_bed := false
 var meal := Pack.Item.ROAST
 var _cooked := false
 var _preview: Fire
@@ -249,12 +250,13 @@ func tap_fire(point: Vector2) -> bool:
 	return false
 
 
-func open_rest() -> void:
-	var error := camp.rest_error()
+func open_rest(bed := false) -> void:
+	var error := camp.rest_error(bed)
 	if error:
 		hud.encounter._notify(error)
 		return
 	_focus = 0
+	at_bed = bed
 	cooking = false
 	_choose_meal(Pack.Item.ROAST)
 	_spend = _can_spend()
@@ -298,7 +300,7 @@ func choose_rest(event: InputEvent, key: Key, pad: JoyButton, tapped: bool) -> v
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 	var vertical := key in [KEY_W, KEY_UP, KEY_S, KEY_DOWN] or pad in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]
 	var confirm := key in [KEY_ENTER, KEY_SPACE, KEY_E] or pad == JOY_BUTTON_A
-	if change or (tapped and camp_tab(not cooking).grow(2).has_point(event.position)):
+	if not at_bed and (change or (tapped and camp_tab(not cooking).grow(2).has_point(event.position))):
 		cooking = not cooking
 		_cooked = false
 	elif cooking:
@@ -328,7 +330,7 @@ func _confirm() -> void:
 	if _focus == 1:
 		if _can_spend():
 			_spend = not _spend
-	elif camp.rest(_focus == 2, _spend and _focus == 0):
+	elif camp.rest(_focus == 2, _spend and _focus == 0, at_bed):
 		hud.toggle()
 
 
@@ -374,8 +376,7 @@ func _draw_cooking(p: Vector2) -> void:
 	hud._center(cook_button(), (hud._hint("E  ", "A  ") if ready else "") + title, colors.accent if ready else DIM)
 
 
-func draw_rest(p: Vector2) -> void:
-	var rules = hud.encounter.rules
+func _draw_tabs() -> void:
 	var colors: Dictionary = hud._colors
 	for cook: bool in [false, true]:
 		var tab := camp_tab(cook)
@@ -389,6 +390,15 @@ func draw_rest(p: Vector2) -> void:
 		if not active:
 			label = hud._hint("R  ", "RB  ") + label
 		hud._center(tab.grow_individual(-18, 0, 0, 0), label, colors.accent if active else hud.PAPER)
+
+
+func draw_rest(p: Vector2) -> void:
+	var rules = hud.encounter.rules
+	var colors: Dictionary = hud._colors
+	if at_bed:
+		hud._panel_text(p + Vector2(16, 14), "Homestead   •   Rest", colors.heading)
+	else:
+		_draw_tabs()
 	if cooking:
 		_draw_cooking(p)
 		return

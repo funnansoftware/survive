@@ -38,6 +38,11 @@ const GLYPHS := {
 		".xrffyyfrx.", ".xffywyfrx.", "..xfyyffx..", ".xbxxxrxbx.", "xbogbbbgobx",
 		".xxbbobbxx.", "...xxbxx...", ".....x.....",
 	],
+	house=[
+		".....x..xx...", "....xrx.xx...", "...xrfrxxx...", "..xrfffrxx...",
+		".xrfffffrx...", "xrrrrrrrrrx..", "xxbbbbbbbxx..", ".xgyyxbogx...",
+		".xgyyxboxx...", ".xgggxbogx...", ".xxxxxxxxx...",
+	],
 	bridge=[
 		".xx.......xx.", "xgwx.....xgwx", "xobxxxxxxxobx", "xoggogggoggox", "xobbobbbobbxx",
 		"xggogggggoggx", "xobxxxxxxxobx", ".xx.aaaaa.xx.", "....uuuuu....",
@@ -129,7 +134,9 @@ static func _draw_chart(hud, origin: Vector2, field) -> void:
 	hud._outlined_text(origin + Vector2(8, 10), "N", hud.PAPER)
 	_stamp(hud, "compass", origin + Vector2(10, 21))
 	var here := _project(field.player.position, field.size)
-	var near_landmark := false
+	var house := _project(field.home.CENTER, field.size)
+	_stamp(hud, "house", origin + house)
+	var near_landmark := here.distance_to(house) < 8
 	for point: Vector2 in field.gathering.camp_sites:
 		var camp := _project(point, field.size)
 		_stamp(hud, "camp", origin + camp)
@@ -152,6 +159,12 @@ static func _draw_chart(hud, origin: Vector2, field) -> void:
 
 
 static func _goal(hud, p: Vector2, field) -> void:
+	if field.home.show_goal() or (field.home.complete and field.trail.lit):
+		_stamp(hud, "house", p + Vector2(23, 190))
+		var title := "Homestead restored" if field.home.complete else "Rebuild the homestead"
+		hud._panel_text(p + Vector2(36, 185), title, hud._colors.heading)
+		hud._panel_text(p + Vector2(17, 205), "North of Rainfield crossroads.", hud._colors.body)
+		return
 	var title := "Repair the fen crossing"
 	var note := "Chop a tree for 2 timber."
 	var key := "bridge"
@@ -187,10 +200,11 @@ static func draw(hud, p: Vector2) -> void:
 		hud._panel_text(p + Vector2(center - floorf(width / 2), 35), label,
 			hud._colors.heading if label == region else hud._colors.muted)
 	_draw_chart(hud, p + Vector2(13, 52), field)
-	var labels := ["You", "Camp", "Bridge", "Beacon"]
+	var labels := ["You", "Camp", "Home", "Bridge", "Beacon"]
 	for i in labels.size():
-		var at := p + Vector2([19, 57, 102, 155][i], 157)
-		_stamp(hud, ["you", "camp", "bridge", "beacon"][i], at)
-		hud._panel_text(at + Vector2(9, -5), labels[i], hud._colors.body)
+		var at := p + Vector2([26, 64, 105, 147, 188][i], 151)
+		_stamp(hud, ["you", "camp", "house", "bridge", "beacon"][i], at)
+		var label_width: float = hud.FONT.get_string_size(labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		hud._panel_text(at + Vector2(-floorf(label_width / 2), 8), labels[i], hud._colors.body)
 	hud.draw_rect(Rect2(p + Vector2(15, 172), Vector2(186, 1)), hud._colors.line)
 	_goal(hud, p, field)

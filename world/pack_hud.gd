@@ -16,6 +16,8 @@ const RIGHT_VINES := Rect2(324, 108, 32, 42)
 const Settings := preload("res://world/settings.gd")
 const FighterSheet := preload("res://world/fighter_sheet.gd")
 const Portraits := preload("res://world/party_portraits.gd")
+const HomesteadHUD := preload("res://world/homestead_hud.gd")
+const ChestHUD := preload("res://world/chest_hud.gd")
 const CampHUD := preload("res://world/camp_hud.gd")
 const TimeHUD := preload("res://world/time_hud.gd")
 const TrailMap := preload("res://world/trail_map.gd")
@@ -70,7 +72,7 @@ const PANEL := Vector2(216, 236)
 const GOAL := Rect2(8, 8, 110, 39)
 
 enum Device { TOUCH, KEYS, PAD }
-enum Menu { NONE, PACK, SETTINGS, SHEET, PLACE, REST, MAP }
+enum Menu { NONE, PACK, SETTINGS, SHEET, PLACE, REST, MAP, HOME, CHEST }
 enum Frame { PANEL, BUTTON, POCKET, SELECTED, CLOSE }
 
 class Pickup:
@@ -98,6 +100,8 @@ var encounter: Node2D
 var battle: BattleHUD
 var _animal_marks := {}
 var campsite: CampHUD
+var cottage: HomesteadHUD
+var storage: ChestHUD
 var sheet_page: int = FighterSheet.Page.FIGHTER
 var sheet_member := 0
 var sheet_ability := -1
@@ -150,6 +154,8 @@ func setup(gathering: Gathering, controls, field_encounter, camp) -> void:
 	encounter = field_encounter
 	battle = BattleHUD.new(self, encounter)
 	campsite = CampHUD.new(self, camp)
+	cottage = HomesteadHUD.new(self, encounter.get_parent().home)
+	storage = ChestHUD.new(self, cottage.home.chest)
 	_device = Device.TOUCH if controls.touch_device else Device.KEYS
 	gathering.notice.connect(_notify)
 	gathering.collected.connect(_collected)
@@ -237,6 +243,8 @@ func _goal_rect() -> Rect2:
 
 
 func _goal_visible() -> bool:
+	if cottage.home.show_goal():
+		return true
 	var trail = encounter.get_parent().trail
 	return not trail.lit if trail and trail.eastern() else not _field.repaired
 
@@ -324,6 +332,8 @@ func toggle(menu := Menu.PACK, member := 0) -> void:
 		return
 	if _menu == Menu.PLACE:
 		campsite.finish()
+	elif _menu == Menu.HOME:
+		cottage.home.preview(false)
 	if not open:
 		campsite.craft_index = 0
 	_finish_slider()
@@ -443,7 +453,7 @@ func _tap(point: Vector2) -> bool:
 		toggle(Menu.MAP)
 	elif _goal_rect().has_point(point) and _goal_visible():
 		var trail = encounter.get_parent().trail
-		if trail and trail.eastern():
+		if cottage.home.show_goal() or (trail and trail.eastern()):
 			toggle(Menu.MAP)
 			return true
 		var recipe := _field.fence_recipe()
@@ -638,6 +648,12 @@ func handle(event: InputEvent) -> bool:
 		return true
 	if campsite.camp.resting > 0:
 		return true
+	if _menu == Menu.HOME:
+		cottage.handle(event, key, pad, tapped)
+		return true
+	if _menu == Menu.CHEST:
+		storage.handle(event, key, pad, tapped)
+		return true
 	if _menu == Menu.PLACE:
 		campsite.placement(event, key, pad, tapped)
 		return true
@@ -673,7 +689,8 @@ func handle(event: InputEvent) -> bool:
 		encounter.toggle_sneak()
 		return true
 	if tapped:
-		return _tap(event.position) or campsite.tap_fire(event.position) or encounter.try_engage(event.position)
+		return _tap(event.position) or cottage.tap(event.position) or campsite.tap_fire(event.position) \
+			or encounter.try_engage(event.position)
 	if not open and (key == KEY_Q or pad == JOY_BUTTON_X):
 		return encounter.try_engage()
 	if not open and (key == KEY_ESCAPE or pad == JOY_BUTTON_START):
@@ -831,6 +848,9 @@ func _draw() -> void:
 	if _connection:
 		_draw_connection()
 		return
+	if _menu == Menu.HOME:
+		cottage.draw()
+		return
 	if _menu == Menu.PLACE:
 		campsite.draw_placement()
 		return
@@ -854,10 +874,13 @@ func _draw() -> void:
 		else:
 			_outlined_text(pos, "?", Color("ffdb71"))
 	campsite.draw_prompt()
+	cottage.draw_prompt()
 	if not _pickups.is_empty():
 		_draw_pickups()
 	var trail = encounter.get_parent().trail
-	if trail and trail.eastern():
+	if cottage.home.show_goal():
+		cottage.draw_goal()
+	elif trail and trail.eastern():
 		if not trail.lit:
 			trail.draw_goal(self)
 	elif not _field.repaired:
@@ -976,6 +999,8 @@ func _draw_menu() -> void:
 		_draw_settings(p)
 	elif _menu == Menu.SHEET:
 		FighterSheet.draw(self, encounter.party[sheet_member], sheet_page)
+	elif _menu == Menu.CHEST:
+		storage.draw(p)
 	elif _menu == Menu.REST:
 		campsite.draw_rest(p)
 	elif _menu == Menu.MAP:

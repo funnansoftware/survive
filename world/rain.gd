@@ -91,17 +91,23 @@ func advance(delta: float, view: Rect2) -> void:
 
 
 func _draw() -> void:
+	var home = get_parent().home
 	for drop in _drops:
-		if drop.age > 0 and not drop.wet:
+		if drop.age > 0 and not drop.wet and not home.sheltered(drop.landing):
 			draw_rect(Rect2(drop.landing, Vector2(2,1)), Color(0.81,0.87,0.91,drop.bright*0.65))
 
 
 func _draw_air() -> void:
+	var home = get_parent().home
+	var indoors: bool = home.sheltered(get_parent().player.position)
+	var interior: Rect2 = home.SITE.grow_individual(5, 30, 5, 10)
 	for drop in _drops:
 		if drop.age >= 0:
 			continue
 		var velocity := Vector2(-0.29, 1.0) * drop.speed
 		var tip := drop.landing + velocity * drop.age
+		if indoors and interior.has_point(tip):
+			continue
 		_air.draw_line(tip, tip-velocity*0.032, Color(0.79,0.88,0.97,drop.bright))
 	for step in _splashes:
 		var t := step.age

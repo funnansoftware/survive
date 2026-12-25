@@ -1,7 +1,7 @@
 extends RefCounted
 ## Two alternating, checksummed checkpoints. A torn write can only damage the
 ## older slot. The payload contains values, never serialized Objects or Nodes.
-const VERSION := 5
+const VERSION := 6
 const MAX_BYTES := 1024 * 1024
 const HASH_SIZE := 32
 const INTERVAL := 2.0
@@ -48,12 +48,14 @@ static func _read(path: String) -> Dictionary:
 
 
 func _valid(record: Dictionary) -> bool:
-	if record.get("version") not in [1, 2, 3, 4, VERSION]:
+	if record.get("version") not in [1, 2, 3, 4, 5, VERSION]:
 		return false
 	if record.version >= 2 and (not record.get("hours") is float or not is_finite(record.hours)
 			or record.hours < 0 or record.hours > 24.0 * 1000000):
 		return false
 	if record.version >= 5 and (not record.get("trail") is int or record.trail not in _field.trail.Stage.values()):
+		return false
+	if record.version >= 6 and (not record.get("home") is Dictionary or not _field.home.valid_snapshot(record.home)):
 		return false
 	return record.get("gathering") is Dictionary \
 		and record.get("encounter") is Dictionary and record.get("fires") is Array \
@@ -90,10 +92,11 @@ func load_latest() -> void:
 		return
 	# Seeded generation must finish at the original spawn before applying changes.
 	_field.gathering.restore(best.gathering)
-	for point: Vector2 in best.fires:
-		_field.camp.spawn(point)
+	_field.camp.restore_sites(best.fires, best.encounter.player)
 	_field.daylight.set_time(best.hours if best.version >= 2 else _field.daylight.START_HOUR)
 	_field.trail.restore(best.trail if best.version >= 5 else 0)
+	if best.version >= 6:
+		_field.home.restore(best.home)
 	_field.encounter.restore(best.encounter)
 	if not _field.encounter.active:
 		_field.gathering._find_target()
@@ -128,6 +131,7 @@ func flush() -> bool:
 	_elapsed = 0.0
 	_pending = false
 	var record := {
+		home=_field.home.snapshot(),
 		version=VERSION, trail=_field.trail.stage, hours=_field.daylight.total_hours, gathering=_field.gathering.snapshot(),
 		encounter=_field.encounter.snapshot(), fires=_field.gathering.camp_sites.duplicate(),
 	}

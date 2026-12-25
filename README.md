@@ -22,6 +22,25 @@ Look for the open, olive-colored trees beside the fences. Fallen leaves collect 
 
 The field spans 2960 × 900 world pixels. The camera uses a 480 × 270 landscape view or 270 × 480 portrait view, expanding to fill the available aspect ratio. `art/field/water.png` is the shared mask for splashes, ripples and reflections. The matching `mud.png` and `meadow.png` control boot impressions and plant placement. Original artwork and audio are included. The optional Python generators under `tools/art` describe their dependencies. They are not needed to play.
 
+## Rebuilding the homestead
+
+Head north from the Rainfield crossroads. A house on the trail map marks the ruins. You can start at any time, even before mending the west fence. Approach the south entrance and tap **Build**, press E or use controller A to see the next repair and its cost. Confirm to spend supplies. Cancel, Android Back, Esc or controller B leaves everything as it was.
+
+| Step | Supplies | Result |
+| --- | --- | --- |
+| Foundation | 2 stones | A level plank floor |
+| Timber walls | 3 timber | Solid walls with an opening on the south side |
+| Front door | 1 timber | A door that opens as you approach |
+| Roof | 2 timber and 3 cattails | A dry interior with quieter rain |
+| Storage chest | 2 timber | Eight more slots for supplies at home |
+| Bed | 1 timber and 2 cattails | Short and Long Rests without a campfire |
+
+Choose **Swap** before placing the chest to switch sides. The keyboard shortcuts are R or the left/right arrows. On a controller, use X or the D-pad. The bed takes the other side. Walk through the front door to see inside.
+
+Stand beside the chest and use **Chest**, E or controller A. Select a stack in either grid and confirm **Store** or **Take**. R or either shoulder button switches grids. Storing gear unequips it. If the entire stack will not fit, it stays in its original slot. Use **Rest** by the bed for the same healing, food costs, safety checks and cooldowns as at camp. Cooking still needs a fire.
+
+Each completed stage, the furniture layout and the chest contents are saved. On older saves, any fire that overlaps the new building site moves to nearby dry ground. Collect any loose supplies in the ruins before laying the foundation.
+
 ## The east road
 
 Tap the clock, press **T** or click the right stick to check your position on the trail map. Follow the road east from Rainfield through the firs in **Mosswood** to the willows of **Lantern Fen**. You can explore before repairing the west fence. Bring an axe or gather a stick, a stone and a cattail along the route to craft one.
@@ -198,6 +217,7 @@ The checked-in sheets are ready to use. To rebuild one, run its generator below 
 ```sh
 godot --headless --path . --script tools/art/traveller.gd
 godot --headless --path . --script tools/art/woodcraft.gd
+godot --headless --path . --script tools/art/homestead.gd
 godot --headless --path . --script tools/art/fighter.gd
 godot --headless --path . --script tools/art/initiative.gd
 godot --headless --path . --script tools/art/boar.gd
